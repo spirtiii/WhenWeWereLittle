@@ -281,6 +281,7 @@ export class Game {
     }
     const cave = p.x > 150
     Z.cellar.group.visible = cave
+    this.R.noShadow = cave
     Z.out.group.visible = !cave
     Z.flat.group.visible = d(-16, 20, -9.5, 32) < 34 && p.y < 12
     Z.stairs.group.visible = d(-9.6, 20, -6.4, 26) < 24 && p.y < 12
@@ -612,11 +613,25 @@ export class Game {
       }
     }
   }
+  // попадает ли точка в кадр
+  sees(p) {
+    const q = p.clone().project(this.R.camera)
+    return q.z < 1 && Math.abs(q.x) < 1.15 && Math.abs(q.y) < 1.4
+  }
   behind(n) {
     const p = this.player,
       d = p.dir()
-    n.p.set(p.p.x - d.x * 9, 0, p.p.z - d.z * 9)
-    this.world.collide(n.p, 0.3, 1.2)
+    // ближайшее свободное место за спиной, откуда видно героя
+    for (const [r, a] of [[9, 0], [7, 0.5], [7, -0.5], [5, 0], [4, 0.6], [4, -0.6], [2.6, 0], [1.6, 0.8], [1.6, -0.8]]) {
+      const s = Math.sin(a),
+        c = Math.cos(a),
+        x = d.x * c + d.z * s,
+        z = d.z * c - d.x * s
+      n.p.set(p.p.x - x * r, 0, p.p.z - z * r)
+      if (!this.find(n.p.clone().setY(1)) && !this.world.collide(n.p, 0.3, 1.2) && !this.blocked(V(n.p.x, 1.2, n.p.z), V(p.p.x, 1.2, p.p.z), { door: null })) break
+    }
+    n.y = undefined
+    n.lx = undefined
   }
   // --- что под прицелом
   aim() {

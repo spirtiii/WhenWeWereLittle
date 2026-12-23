@@ -1228,6 +1228,13 @@ export class Film {
         return this.ui.toast(s.winter ? 'Мяч сдулся. Мишкин автограф не стёрся' : 'Наш мяч. На нём все три наших имени')
       case 'sofa':
         return p.sit(V(-12.55, Y, 29.4), Math.PI / 2, 0.44)
+      case 'guitar':
+        for (const [i, f] of [110, 164.8, 220, 261.6, 329.6].entries()) setTimeout(() => snd.tone(f, 1.8, 0.07, 'triangle'), i * 65)
+        p.reachTo(o.p, 0.8)
+        break
+      case 'globe':
+        p.reachTo(o.p, 0.8)
+        break
       case 'pc':
         G.pcOn = true
         W.pc.visible = true

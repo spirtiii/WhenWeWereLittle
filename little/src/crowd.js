@@ -199,6 +199,7 @@ export class Npc {
       far = dist > G.R.q.npc
     this.dist = Math.abs(this.p.y - pl.p.y) > 8 && dist < 60 ? 60 : dist
     this.a.root.visible = !this.hidden && !far
+    this.a.mesh.castShadow = dist < 26
     if (d.ride) G.world[d.ride[0] + 'Kids'] = !this.hidden
     if (this.item) this.item.on = !this.hidden && !this.busy
     if (this.hidden) return
@@ -223,13 +224,29 @@ export class Npc {
         tx = pl.p.x - b.x * 1.1 + b.z * e,
         tz = pl.p.z - b.z * 1.1 - b.x * e,
         q = Math.hypot(tx - this.p.x, tz - this.p.z)
-      if (q > 1.6 || (this.v > 0.3 && q > 0.7)) this.walkTo(tx, tz, q > 4 ? 4.2 : q > 2.2 ? 2.6 : 1.5, dt)
+      this.halt = Math.max(0, (this.halt || 0) - dt)
+      if (!this.halt && (q > 1.6 || (this.v > 0.3 && q > 0.7))) this.walkTo(tx, tz, q > 4 ? 4.2 : q > 2.2 ? 2.6 : 1.5, dt)
       else {
-        this.v *= 1 - Math.min(1, dt * 6)
+        this.v *= 1 - Math.min(1, dt * (this.halt ? 14 : 6))
         if (this.v < 0.1) this.turnTo(Math.atan2(pl.p.x - this.p.x, pl.p.z - this.p.z), dt, 0.8)
       }
+      // друзья не проходят друг сквозь друга
+      for (const o of G.npcs) {
+        if (o === this || o.hidden || o.zone !== this.zone) continue
+        const ox = this.p.x - o.p.x,
+          oz = this.p.z - o.p.z,
+          od = Math.hypot(ox, oz) || 0.01
+        if (od < 0.62) (this.p.x += (ox / od) * (0.62 - od) * 0.4), (this.p.z += (oz / od) * (0.62 - od) * 0.4)
+      }
       G.world.collide(this.p, 0.22, 1.3)
-      if (dist > 26 && this.zone === 'out' && !G.room) G.behind(this)
+      // упёрся в стену: стоит и ждёт, а не бежит на месте; когда на него не смотрят, догоняет
+      const real = this.lx === undefined ? 9 : Math.hypot(this.p.x - this.lx, this.p.z - this.lz) / Math.max(dt, 0.001)
+      this.lx = this.p.x
+      this.lz = this.p.z
+      if (!this.halt) this.jam = this.v > 0.5 && real < this.v * 0.4 ? (this.jam || 0) + dt : Math.max(0, (this.jam || 0) - dt)
+      if (this.jam > 0.35) (this.halt = 1.4), (this.jam = 0), (this.lost = (this.lost || 0) + 1)
+      else if (q < 2) this.lost = 0
+      if (this.zone === 'out' && !G.room && !this.talking && !G.frozen && (dist > 26 || (this.lost && dist > 3.5 && !G.sees(this.head)))) G.behind(this), (this.lost = this.halt = 0)
       moving = this.gait()
       if (!moving) this.a.play('idle')
     } else if (d.path && !this.talking) {

@@ -280,17 +280,16 @@ async function menu() {
   film.end = true
   G.menu = true
   G.frozen = true
-  const pts = w
-      ? [[-17, 2.5, 0.5], [-6, 2.1, -4], [7, 2.4, -3], [12, 3.0, 8], [2, 2.6, 11], [-12, 2.4, 9]]
-      : [[-19, 2.0, -10], [-10, 1.8, -12], [1, 2.1, -11], [9, 2.4, -5], [-2, 2.2, -9], [-14, 2.0, -11]],
-    look = w ? [[-9, 3.6, 20], [-10, 3.2, 20], [-12, 3, 19], [-12, 2.6, 13], [-14, 3, 18], [-6, 3.4, 20]] : [[-9, 4.6, 20], [-12, 4.3, 20], [-14, 4, 20], [-14, 3.4, 16], [-12, 4.2, 20], [-6, 4.6, 20]],
-    c1 = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)), true),
-    c2 = new THREE.CatmullRomCurve3(look.map((p) => new THREE.Vector3(...p)), true)
+  // камера ходит туда-обратно по свободной полосе за площадкой
+  const line = (a) => new THREE.CatmullRomCurve3(a.map((p) => new THREE.Vector3(...p))),
+    c1 = line([[-16.4, 2.1, -11.3], [-11.5, 2.3, -11.2], [-6, 2.4, -10.8], [-1.2, 2.2, -10.2], [6, 2.5, -9.4]]),
+    c2 = line(w ? [[-10, 3.4, 20], [-11, 3.2, 20], [-12, 3.2, 20], [-12, 3.4, 20], [-14, 3.6, 20]] : [[-7, 4.4, 20], [-9, 4.4, 20], [-11, 4.2, 20], [-12, 4.4, 20], [-14, 4.6, 20]])
   let t = Math.random() * 0.2
   film.camera = (dt) => {
     t = (t + dt / 170) % 1
-    c1.getPoint(t, G.R.camera.position)
-    G.R.camera.lookAt(c2.getPoint(t))
+    const k = 0.5 - 0.5 * Math.cos(t * Math.PI * 2)
+    c1.getPoint(k, G.R.camera.position)
+    G.R.camera.lookAt(c2.getPoint(k))
     G.player.p.copy(G.R.camera.position)
   }
   film.camera(0)

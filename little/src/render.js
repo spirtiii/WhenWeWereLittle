@@ -44,9 +44,9 @@ const DAY = {
     K(5, 30, 40, 0x7c98e0, 0.28, 0x0b1736, 0x24365f, 0.62, 1.55, 0.012, 0x22335e, 0.62, 1, 0.55, 0.35, 0x2c3d68, 0x141f40),
     K(7.1, -60, 30, 0x86a4f0, 0.4, 0x15295c, 0x3f5c98, 0.75, 1.45, 0.013, 0x37528e, 0.62, 1, 0.6, 0.15, 0x46609a, 0x1f3264),
     K(8, -62, 4, 0xb0bcf0, 0.7, 0x3a64b4, 0x8fabdc, 0.9, 1.08, 0.012, 0x84a4da, 0.66, 0.6, 0.35, 0, 0xc4d0ea, 0x7086b4),
-    K(13.7, 25, 17, 0xd4e2ff, 1.7, 0x4f82cc, 0xa6c4ee, 1.05, 0.9, 0.011, 0x9cc0f0, 0.6, 0, 0.05, 0, 0xeef4ff, 0x9fb2d4),
-    K(16.3, 60, 3, 0xa4b4f4, 0.6, 0x2c55ac, 0x7d98d4, 0.85, 1.12, 0.013, 0x7b93c8, 0.6, 0.9, 0.5, 0, 0xa9b4dc, 0x4b629c),
-    K(17.2, 40, 30, 0x86a4f0, 0.42, 0x142a62, 0x42609e, 0.75, 1.4, 0.013, 0x34508e, 0.6, 1, 0.75, 0.2, 0x4a64a0, 0x1d3268),
+    K(13.7, 25, 17, 0xe6ecff, 2.5, 0x5c8fd2, 0xb4cdf0, 1.2, 1.3, 0.011, 0x9cc0f0, 0.6, 0, 0.05, 0, 0xeef4ff, 0x9fb2d4),
+    K(16.3, 60, 3, 0xb8c6ff, 1.0, 0x3461bc, 0x8ba6e0, 1.05, 1.6, 0.013, 0x7b93c8, 0.6, 0.9, 0.5, 0, 0xa9b4dc, 0x4b629c),
+    K(17.2, 40, 30, 0x86a4f0, 0.42, 0x142a62, 0x42609e, 0.8, 1.7, 0.013, 0x34508e, 0.6, 1, 0.75, 0.2, 0x4a64a0, 0x1d3268),
     K(24, 30, 40, 0x7c98e0, 0.28, 0x0b1736, 0x24365f, 0.62, 1.55, 0.012, 0x22335e, 0.6, 1, 0.3, 0.4, 0x2c3d68, 0x141f40),
   ],
 }
@@ -102,6 +102,9 @@ export class Renderer {
     this.grade = { warm: 1, fade: 0 }
     this.dyn = 1
     this.slow = 0
+    this.cap = 1
+    this.shadowEach = 2
+    this.tickN = 0
     this.exp = 1
     this.shake = 0
   }
@@ -233,7 +236,7 @@ void main(){vec3 c;float z=texture2D(tD,v).r;vec3 p=vp(v),wd=mat3(cw)*normalize(
     S.uGround.value.copy(winter ? C(0xa9b9d6) : C(0x7d6a42)).multiplyScalar(0.3 + 0.5 * Math.min(1, L.si / 4)).lerp(L.hor, 0.25)
     this.sun.color.copy(L.sun)
     // в тёмной комнате лунный свет из окна главный
-    this.sun.intensity = L.si * (winter && indoor ? 1 + 2.4 * L.lamp : 1)
+    this.sun.intensity = this.noShadow ? 0 : L.si * (winter && indoor ? 1 + 2.4 * L.lamp : 1)
     const s = this.sun.shadow.camera,
       R = indoor ? 15 : this.q.area,
       px = (2 * R) / this.sun.shadow.mapSize.x
@@ -329,6 +332,12 @@ void main(){vec3 c;float z=texture2D(tD,v).r;vec3 p=vp(v),wd=mat3(cw)*normalize(
     g.info.reset()
     cam.updateMatrixWorld()
     S.IP.value.copy(cam.projectionMatrixInverse)
+    // карта теней через кадр: её матрица обновляется вместе с ней, поэтому тени не плывут
+    const sm = g.shadowMap,
+      at = (this.shadowAt ??= new THREE.Vector3(1e6, 0, 0))
+    sm.autoUpdate = false
+    sm.needsUpdate = !this.noShadow && (!dt || this.tickN++ % this.shadowEach === 0 || at.distanceToSquared(cam.position) > 1)
+    if (sm.needsUpdate) at.copy(cam.position)
     g.setRenderTarget(this.main)
     g.clear()
     g.render(this.scene, cam)
@@ -393,8 +402,13 @@ void main(){vec3 c;float z=texture2D(tD,v).r;vec3 p=vp(v),wd=mat3(cw)*normalize(
       if (this.slow > 3) {
         this.slow = 0
         const old = this.dyn
-        if (this.avg > 1 / 34) this.dyn = Math.max(0.5, this.dyn - 0.12)
-        else if (this.avg < 1 / 57) this.dyn = Math.min(1, this.dyn + 0.06)
+        // тени обновляются реже, если тяжело; разрешение не скачет туда-обратно
+        this.shadowEach = this.avg > 1 / 42 ? 3 : 2
+        if (this.avg > 1 / 36) {
+          if (this.rose) this.cap = this.dyn - 0.05
+          this.dyn = Math.max(0.5, this.dyn - 0.12)
+          this.rose = false
+        } else if (this.avg < 1 / 57 && this.dyn < this.cap) (this.dyn = Math.min(this.cap, this.dyn + 0.06)), (this.rose = true)
         if (Math.abs(old - this.dyn) > 0.01) this.build()
       }
     }
