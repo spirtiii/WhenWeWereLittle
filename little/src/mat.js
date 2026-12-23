@@ -119,6 +119,8 @@ vec4 worldPosition=wpos;
 {vec3 wn=inverseTransformDirection(normal,viewMatrix),wv=normalize(cameraPosition-vW);lamps(wn,wv,material.diffuseColor*RECIPROCAL_PI*3.,material.roughness,${wrap.toFixed(2)},reflectedLight.directDiffuse,reflectedLight.directSpecular);reflectedLight.indirectDiffuse*=uAmb;}
 ${end}`,
       )
+      // ни один пиксель не должен стать «не числом» или бесконечностью: на мобильных чипах он светится
+      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\ngl_FragColor.rgb=min(max(vec3(0.),gl_FragColor.rgb),vec3(60.));')
   }
   m.customProgramCacheKey = () => key + (m.defines?.SNOWY ? 's' : '')
   return m

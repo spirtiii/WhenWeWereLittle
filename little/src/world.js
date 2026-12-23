@@ -55,6 +55,10 @@ export class Zone {
     this.dmat = lit(new THREE.MeshStandardMaterial({ map: DECOR.map, envMap: env, alphaTest: 0.35, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.lamps, { key: 'decal', snow: false })
     this.out = out
   }
+  // лист с картинкой: вывеска, фотография, рисунок
+  paper(map, transparent = false, roughness = 0.6) {
+    return lit(new THREE.MeshStandardMaterial({ map, transparent, alphaTest: transparent ? 0.08 : 0, envMap: this.env, roughness, polygonOffset: transparent, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.lamps, { key: 'photo', snow: false })
+  }
   // новый участок — отдельный меш, чтобы отсекался по камере
   chunk() {
     if (this.geo.i.length) this.chunks.push(this.geo)
@@ -193,7 +197,7 @@ export class World {
   constructor(scene, envs) {
     this.scene = scene
     this.zones = {}
-    for (const z of ['out', 'stairs', 'flat', 'shop', 'school']) {
+    for (const z of ['out', 'stairs', 'flat', 'shop', 'school', 'cellar']) {
       this.zones[z] = new Zone(this, z, envs[z] || envs.out, z === 'out')
       scene.add(this.zones[z].group)
     }

@@ -2,6 +2,8 @@
 import * as THREE from 'three'
 import { FL } from './town.js'
 import { lit, U, EXTRA } from './mat.js'
+import { Geo } from './kit.js'
+import { cozy } from './home.js'
 // морозные «перья» на стекле: растут от краёв створки, к углам гуще
 let fernTex
 function ferns() {
@@ -67,80 +69,145 @@ export function room(W, zone, name, b, y, h, { floor, ceil = CEIL, wall, skirt, 
   W.floor(x0 - 0.2, z0 - 0.2, x1 + 0.2, z1 + 0.2, y)
   ;(W.rooms ??= []).push({ zone, name, x0, z0, x1, z1, y0: y - 0.3, y1: y + h + 0.1, probe: new THREE.Vector3(...(probe || [(x0 + x1) / 2, y + 1.35, (z0 + z1) / 2])) })
 }
-// окно изнутри: откосы, подоконник, стекло, батарея, тюль, шторы; зимой — морозный узор
-export function innerWindow(W, zone, x, y, z, w, h, dir, { curtain, rad = true, tulle = true, sill = 0.24 } = {}) {
+// окно изнутри: откосы, подоконник, створки на петлях, батарея, тюль и шторы на карнизе; зимой морозный узор
+// open: сколько створок открывается; локально +z смотрит внутрь комнаты
+export function innerWindow(W, zone, x, y, z, w, h, dir, { curtain, rad = true, tulle = true, sill = 0.24, open = 0 } = {}) {
   const Z = W.zones[zone],
-    g = Z.geo
-  g.push(x, y, z, dir > 0 ? 0 : Math.PI) // локально +z — внутрь комнаты
+    g = Z.geo,
+    turn = dir > 0 ? 0 : Math.PI,
+    F = ['oldwood', 0xeae4d6, { k: 0.95, gloss: 0.25 }],
+    BR = ['metal', 0xb9a47a, { gloss: 0.6 }]
+  g.push(x, y, z, turn)
   for (const s of [-1, 1]) g.box(s > 0 ? w / 2 : -w / 2 - 0.02, 0, -0.2, s > 0 ? w / 2 + 0.02 : -w / 2, h, 0.004, WH)
   g.box(-w / 2, h, -0.2, w / 2, h + 0.02, 0.004, WH)
   g.box(-w / 2 - 0.1, -0.045, -0.2, w / 2 + 0.1, 0, sill, PAINTW)
-  const F = ['oldwood', 0xeae4d6, { k: 0.95, gloss: 0.25 }],
-    bar = (a, b, c, d, q = 0) => g.box(a, b, -0.17 + q, c, d, -0.12 + q, F)
-  bar(-w / 2, 0, w / 2, 0.06)
-  bar(-w / 2, h - 0.06, w / 2, h)
-  bar(-w / 2, 0.06, -w / 2 + 0.06, h - 0.06)
-  bar(w / 2 - 0.06, 0.06, w / 2, h - 0.06)
-  bar(-0.045, 0.06, 0.045, h - 0.06)
-  g.box(0.05, h * 0.42, -0.12, 0.075, h * 0.42 + 0.1, -0.09, ['metal', 0xb9a47a, { gloss: 0.6 }])
+  // коробка
+  for (const [a, b, c, d] of [[-w / 2, 0, w / 2, 0.035], [-w / 2, h - 0.035, w / 2, h], [-w / 2, 0.035, -w / 2 + 0.035, h - 0.035], [w / 2 - 0.035, 0.035, w / 2, h - 0.035]]) g.box(a, b, -0.19, c, d, -0.12, F)
   g.pop()
-  const c = Math.cos(dir > 0 ? 0 : Math.PI)
-  if (rad) Z.place('rad1', x, y - 0.72, z + c * 0.08, dir > 0 ? 0 : Math.PI, 1.05)
-  // стекло
-  const G = new THREE.Mesh(
-    new THREE.PlaneGeometry(w, h),
+  const c = Math.cos(turn)
+  // створка: s — сторона петли, рисуется от петли к середине
+  const sash = (G, s) => {
+    const L = w / 2 - 0.035,
+      B = (a, b, p, q) => G.box(Math.min(-s * a, -s * p), b, -0.025, Math.max(-s * a, -s * p), q, 0.025, F)
+    B(0, 0.04, L, 0.1)
+    B(0, h - 0.1, L, h - 0.04)
+    B(0, 0.1, 0.06, h - 0.1)
+    B(L - 0.055, 0.1, L, h - 0.1)
+    G.box(-s * (L - 0.03) - 0.012, h * 0.42, 0.025, -s * (L - 0.03) + 0.012, h * 0.42 + 0.1, 0.055, BR)
+  }
+  const glass = (u0) =>
     lit(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 1, roughness: 0.05, envMap: Z.env, depthWrite: false, side: THREE.DoubleSide }), Z.lamps, {
       key: 'pane',
       snow: false,
-      uniforms: { uFern: { value: ferns() } },
-      color: `{vec2 e=vec2(abs(fract(vUv2.x*2.)-.5)*2.,vUv2.y);float edge=min((1.-e.x)*${f(w / 4)},min(vUv2.y,1.-vUv2.y)*${f(h)}+vUv2.y*.1);float fr=uSnow*smoothstep(.42+.3*ns(vUv2*vec2(.6,.5)),.0,edge);float fern=texture2D(uFern,vec2(vUv2.x*2.,vUv2.y)).r;float k=uSnow*clamp(fern*(.35+fr*.75)+fr*fr*.5,0.,.95);diffuseColor=vec4(mix(vec3(.55,.6,.62),vec3(.74,.84,.98),min(1.,k*2.)),k+.045);}`,
+      uniforms: { uFern: { value: ferns() }, uHalf: { value: u0 } },
+      color: `{vec2 e=vec2(abs(vUv2.x-.5)*2.,vUv2.y);float edge=min((1.-e.x)*${f(w / 4)},min(vUv2.y,1.-vUv2.y)*${f(h)}+vUv2.y*.1);float fr=uSnow*smoothstep(.42+.3*ns(vUv2*vec2(.3,.5)+uHalf),.0,edge);float fern=texture2D(uFern,vec2(vUv2.x+uHalf,vUv2.y)).r;float k=uSnow*clamp(fern*(.35+fr*.75)+fr*fr*.5,0.,.95);diffuseColor=vec4(mix(vec3(.55,.6,.62),vec3(.74,.84,.98),min(1.,k*2.)),k+.045);}`,
       vert: 'varying vec2 vUv2;',
       vmain: 'vUv2=uv;',
-      frag: 'varying vec2 vUv2;uniform sampler2D uFern;',
+      frag: 'varying vec2 vUv2;uniform sampler2D uFern;uniform float uHalf;',
       rough: 'roughnessFactor=.08+.6*step(.2,diffuseColor.a);',
-    }),
-  )
-  G.position.set(x, y + h / 2, z - c * 0.145)
-  if (dir < 0) G.rotation.y = Math.PI
-  G.renderOrder = 5
-  Z.group.add(G)
-  // тюль и шторы колышутся от сквозняка
-  const cloth = (mat, x0, x1, amp, zz, y0, y1, key, wind) => {
-    const n = 40,
+    })
+  const P = { t: 0, a: 0, d: 0, dt: 0, x, y, z, w, h, c, sash: [], cloth: [], zone }
+  for (const [i, s] of [-1, 1].entries()) {
+    const piv = new THREE.Group(),
+      G = new Geo(),
+      L = w / 2 - 0.035,
+      gm = new THREE.Mesh(new THREE.PlaneGeometry(L, h - 0.1), glass(i * 0.5))
+    sash(G, s)
+    piv.position.set(x + c * s * (w / 2 - 0.035), y, z - c * 0.145)
+    piv.rotation.y = turn
+    gm.position.set((-s * L) / 2, h / 2, 0)
+    gm.renderOrder = 5
+    piv.add(G.mesh(Z.mat), gm)
+    Z.group.add(piv)
+    // правая створка есть всегда, левая открывается, если на подоконнике пусто
+    if (open === 2 || (open === 1 && s > 0)) P.sash.push({ piv, s })
+  }
+  if (rad) Z.place('rad1', x, y - 0.72, z + c * 0.08, turn, 1.05)
+  // ткань висит от края к середине: сдвигается к своему краю, собираясь в складки
+  const cloth = (mat, s, x0, x1, amp, zz, y0, y1, key, wind, min) => {
+    const n = 26,
+      m0 = 8,
       p = [],
       u = [],
-      ix = []
+      ix = [],
+      L = Math.abs(x1 - x0),
+      e = new THREE.BufferGeometry()
     for (let i = 0; i <= n; i++)
-      for (let j = 0; j <= 8; j++) {
-        const t = i / n,
-          q = j / 8
-        p.push(x + x0 + (x1 - x0) * t, y1 + (y0 - y1) * q, z + c * (zz + Math.sin(t * (x1 - x0) * 21 + Math.sin(t * 9) * 1.2) * amp * (0.55 + q * 0.6)))
-        u.push(t * (x1 - x0) * 1.35, q)
+      for (let j = 0; j <= m0; j++) {
+        p.push(0, 0, 0)
+        u.push((i / n) * L * 1.35, j / m0)
       }
-    for (let i = 0; i < n; i++) for (let j = 0; j < 8; j++) ix.push(i * 9 + j, i * 9 + j + 9, i * 9 + j + 1, i * 9 + j + 9, i * 9 + j + 10, i * 9 + j + 1)
-    const e = new THREE.BufferGeometry()
+    for (let i = 0; i < n; i++) for (let j = 0; j < m0; j++) ix.push(i * 9 + j, i * 9 + j + 9, i * 9 + j + 1, i * 9 + j + 9, i * 9 + j + 10, i * 9 + j + 1)
     e.setAttribute('position', new THREE.Float32BufferAttribute(p, 3))
     e.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2))
     e.setIndex(ix)
-    e.computeVertexNormals()
+    const set = (k) => {
+      // k: 1 — закрыто, 0 — собрано у края
+      const A = e.attributes.position,
+        q = min + (1 - min) * k,
+        deep = amp * (1 + (1 - k) * 0.9)
+      for (let i = 0; i <= n; i++)
+        for (let j = 0; j <= m0; j++) {
+          const t = i / n,
+            v = j / m0,
+            r = t * L
+          A.setXYZ(i * 9 + j, x + c * (x0 + (x1 - x0) * t * q), y1 + (y0 - y1) * v, z + c * (zz + Math.sin(r * 21 + Math.sin(t * 9 + s) * 1.2) * deep * (0.55 + v * 0.45)))
+        }
+      A.needsUpdate = true
+      e.computeVertexNormals()
+    }
+    set(1)
+    e.computeBoundingSphere()
     const m = new THREE.Mesh(
       e,
       lit(mat, Z.lamps, {
         key: 'curt' + key,
         snow: false,
         wrap: 0.5,
-        sway: `wpos.z+=${f(c)}*(sin(uTime*1.3+wpos.x*2.2)*.5+.5+sin(uTime*2.7+wpos.x*4.)*.2)*uv.y*uv.y*${f(wind)}*(1.-uSnow*.8);`,
-        end: `{float bk=max(dot(-normal,directionalLights[0].direction),0.);reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*bk*${key === 'tulle' ? '.5' : '.22'}*(1.-uSnow);reflectedLight.indirectDiffuse*=${key === 'tulle' ? '1.8' : '1.2'};}`,
+        vert: 'varying vec2 vCu;',
+        vmain: 'vCu=uv;',
+        frag: 'varying vec2 vCu;',
+        color: key === 'tulle' ? '{float fo=.5+.5*sin(vCu.x*15.6);vec2 q=vec2(vCu.x*7.,vCu.y*9.);vec2 c0=fract(q)-.5;float fl=smoothstep(.3,.22,length(c0)*(1.+.35*cos(atan(c0.y,c0.x)*5.)))*step(.62,vCu.y);float hem=step(.965,vCu.y);diffuseColor.a=clamp(.16+.2*fo+.34*fl+.4*hem,0.,.8);}' : '{float band=smoothstep(.02,.0,abs(vCu.y-.9)-.012);diffuseColor.rgb*=mix(1.,.72,band);}',
+        sway: `wpos.z+=${f(c)}*(sin(uTime*1.3+wpos.x*2.2)*.5+.5)*uv.y*uv.y*${f(wind)}*(1.-uSnow*.8);`,
+        end: `{float bk=max(dot(-normal,directionalLights[0].direction),0.);reflectedLight.directDiffuse+=diffuseColor.rgb*directionalLights[0].color*bk*${key === 'tulle' ? '.16' : '.16'}*(1.-uSnow);}`,
       }),
     )
     m.castShadow = key !== 'tulle'
     m.receiveShadow = true
-    m.renderOrder = 6
+    m.renderOrder = key === 'tulle' ? 6 : 7
     Z.group.add(m)
+    P.cloth.push(set)
   }
-  if (tulle) cloth(new THREE.MeshStandardMaterial({ color: 0xf6f0e2, transparent: true, opacity: 0.34, alphaMap: null, side: THREE.DoubleSide, roughness: 0.9, envMap: Z.env, depthWrite: false }), -w / 2 - 0.15, w / 2 + 0.15, 0.022, 0.27, y - 0.32, y + h + 0.17, 'tulle', 0.32)
-  if (curtain) for (const s of [-1, 1]) cloth(new THREE.MeshStandardMaterial({ color: curtain, side: THREE.DoubleSide, roughness: 0.85, envMap: Z.env }), s < 0 ? -w / 2 - 0.34 : w / 2 - 0.12, s < 0 ? -w / 2 + 0.12 : w / 2 + 0.34, 0.035, 0.33, y - 0.75, y + h + 0.17, 'side', 0.12)
-  g.tube([[x - w / 2 - 0.4, y + h + 0.18, z + c * 0.3], [x + w / 2 + 0.4, y + h + 0.18, z + c * 0.3]], 0.014, WOOD, { seg: 6 })
+  for (const s of [-1, 1]) {
+    if (tulle) cloth(new THREE.MeshStandardMaterial({ color: 0xf6ecd4, transparent: true, side: THREE.DoubleSide, roughness: 0.9, envMap: Z.env, depthWrite: false }), s, s * (w / 2 + 0.16), 0, 0.016, 0.268, y - 0.32, y + h + 0.17, 'tulle', 0.03, 0.2)
+    if (curtain) cloth(new THREE.MeshStandardMaterial({ color: curtain, side: THREE.DoubleSide, roughness: 0.85, envMap: Z.env }), s, s * (w / 2 + 0.36), 0, 0.03, 0.365, y - 0.75, y + h + 0.17, 'side', 0.02, 0.27)
+  }
+  if (tulle || curtain) g.tube([[x - w / 2 - 0.42, y + h + 0.18, z + c * 0.31], [x + w / 2 + 0.42, y + h + 0.18, z + c * 0.31]], 0.014, WOOD, { seg: 6 })
+  if (curtain) {
+    for (const s of [-1, 1]) g.ball(x + s * (w / 2 + 0.43), y + h + 0.18, z + c * 0.31, 0.026, WOOD)
+    P.draw = (k, now) => {
+      P.dt = k
+      if (now) P.d = k
+      P.dirty = true
+    }
+    P.swing = (on, now) => {
+      P.t = on ? 1 : 0
+      if (now) P.a = P.t
+    }
+    P.dirty = true
+    W.ticks.push((dt) => {
+      if (P.dirty) {
+        P.d += Math.sign(P.dt - P.d) * Math.min(Math.abs(P.dt - P.d), dt * 1.15)
+        const k = P.d * P.d * (3 - 2 * P.d)
+        for (const f of P.cloth) f(1 - k)
+        if (P.d === P.dt) P.dirty = false
+      }
+      if (Math.abs(P.t - P.a) > 0.0005) P.a += (P.t - P.a) * Math.min(1, dt * 3.6)
+      for (const q of P.sash) q.piv.rotation.y = turn + q.s * P.a * 1.5 * (1 + 0.02 * Math.sin(U.uTime.value * 0.9 + q.s))
+    })
+    ;(W.panes ??= []).push(P)
+  }
+  return P
 }
 const f = (n) => n.toFixed(3)
 // лампа под потолком с абажуром
@@ -368,9 +435,9 @@ export function flat(W, { winter }) {
   W.door('flat', -11.2, y, 26.26, 0, 0.7, 2, dr, { swing: -1.4, trim: PAINTW, sound: 'door_wood' })
   W.front = W.door('flat', X1 + 0.02, y, 25.58, Math.PI / 2, 0.86, 2.02, ['leather', 0x5a2a20, { k: 0.85, gloss: 0.2 }], { swing: 1.5, id: 'front', sound: 'door_wood' })
   // --- комната героя
-  innerWindow(W, 'flat', -14.2, yw, 20.3, 1.75, 1.48, 1, { curtain: 0xb08a4a, tulle: !winter })
-  innerWindow(W, 'flat', -11, yw, 20.3, 1.45, 1.48, 1, { curtain: 0xc08a48, tulle: !winter })
-  innerWindow(W, 'flat', -14.1, yw, 31.72, 1.8, 1.48, -1, { curtain: 0x8a4a2e })
+  innerWindow(W, 'flat', -14.2, yw, 20.3, 1.75, 1.48, 1, { curtain: winter ? 0x4a5f86 : 0xc08f3e, tulle: !winter, open: 2 })
+  innerWindow(W, 'flat', -11, yw, 20.3, 1.45, 1.48, 1, { curtain: 0xc77f3a, tulle: !winter, open: 1 })
+  innerWindow(W, 'flat', -14.1, yw, 31.72, 1.8, 1.48, -1, { curtain: 0x8a4a2e, open: 1 })
   // кровать: металлическая с одеялом
   Z.place('bed1', -15.32, y, 23.55, Math.PI, 1)
   W.solid(-15.9, 22.5, -14.8, 24.6, y, y + 0.6)
@@ -380,22 +447,57 @@ export function flat(W, { winter }) {
   Z.place('pc1', -12.86, y + 0.745, 21.45, -Math.PI / 2, 0.92)
   Z.place('chair1', -13.72, y, 21.5, Math.PI / 2, 1)
   Z.place('books', -12.75, y + 0.745, 22.45, -Math.PI / 2, 0.8)
-  Z.place('plant3', -14.75, yw, 20.42, 0.5, 0.75)
+  Z.place('plant3', -12.8, y + 1.79, 23.7, 0.5, 0.75)
   Z.place('alarm', -14.62, y + 0.62, 24.75, 1.9, 1.15)
   Z.place('cab3', -14.62, y, 24.78, Math.PI, 1)
-  Z.place('cab1', -12.78, y, 23.5, Math.PI, 1)
+  // стеллаж: внизу дверцы, выше книги и коробки
+  {
+    const a = -12.96,
+      b = -12.5,
+      c = 22.96,
+      d = 24.04
+    for (const q of [c, d - 0.025]) g.box(a, y, q, b, y + 1.78, q + 0.025, WOOD)
+    for (const q of [0.04, 0.46, 0.82, 1.18, 1.48, 1.755]) g.box(a + 0.01, y + q, c, b, y + q + 0.025, d, WOOD)
+    g.box(b - 0.015, y, c, b, y + 1.78, d, ['oak', 0x6d4426, { k: 0.75 }])
+    for (const q of [0, 1]) g.box(a - 0.012, y + 0.07, c + 0.03 + q * 0.515, a + 0.006, y + 0.455, c + 0.535 + q * 0.515, ['oak', 0x9c6a3e, { k: 0.75, gloss: 0.25 }]), g.ball(a - 0.02, y + 0.28, 23.45 + q * 0.1, 0.014, ['metal', 0xc9a24a, { gloss: 0.6 }], { seg: 8, rows: 6 })
+    let q = c + 0.04
+    for (let i = 0; q < d - 0.42; i++) {
+      const w = 0.02 + ((i * 7) % 5) * 0.006,
+        hh = 0.17 + ((i * 13) % 6) * 0.018
+      g.box(a + 0.1, y + 0.485, q, b - 0.05, y + 0.485 + hh, q + w, ['cloth', [0x7a2a24, 0x2f4f6a, 0xb8923e, 0x3a5a40, 0xcfc4a4, 0x5a3450][(i * 5) % 6], { k: 0.95 }])
+      q += w + 0.003
+    }
+    g.box(a + 0.06, y + 0.485, d - 0.36, b - 0.08, y + 0.64, d - 0.06, ['cloth', 0xc8762e, { k: 0.9 }])
+    g.box(a + 0.05, y + 0.6, d - 0.37, b - 0.07, y + 0.655, d - 0.05, ['cloth', 0xe0a04a, { k: 0.9 }])
+    for (let i = 0; i < 9; i++) g.box(a + 0.08, y + 0.845 + i * 0.013, c + 0.08, b - 0.1, y + 0.856 + i * 0.013, c + 0.36, ['cloth', [0xd8c8a0, 0xb85a3a, 0x4a7a9a][i % 3], { k: 1 }])
+    g.cyl(a + 0.2, y + 0.845, d - 0.2, 0.05, 0.06, 0.16, ['facet', 0xa8d0c8, { k: 0.6, gloss: 0.9 }], { seg: 14 })
+  }
   W.solid(-13.05, 22.95, -12.5, 24.05, y, y + 2)
   Z.place('teddy', -15.55, y + 0.62, 24.25, 1.2, 0.75)
   Z.place('books', -12.8, y + 1.2, 23.55, -Math.PI / 2, 0.75)
   Z.place('ball1', -12.68, y, 24.5, 0, 1)
   g.box(-15.2, y + 0.004, 21.2, -13.6, y + 0.012, 23.6, ['carpet', undefined, { uv: [1, 1] }])
-  D.add('rocket', -15.885, y + 1.62, 21.35, 0.62, 0.84, Math.PI / 2)
+  D.add('rocket', -14.75, y + 1.72, 24.992, 0.62, 0.84, Math.PI)
   D.add('foot', -12.515, y + 1.62, 24.5, 0.6, 0.8, -Math.PI / 2)
   D.add('mapw', -15.885, y + 1.72, 23.4, 1.35, 0.86, Math.PI / 2)
   D.add('phone', -13.0, y + 0.76, 22.1, 0.001, 0.001, 0)
-  W.item('window', 'Выглянуть во двор', -14.2, yw + 0.7, 20.4, 0.7, { view: [-14.2, yw + 0.62, 20.36, -8, 1, 6] })
+  for (const [i, id] of [['0', 'window'], ['1', 'pane'], ['2', 'pane']]) {
+    const p = W.panes[+i]
+    p.item = W.item(id, 'Открыть окно', p.x, p.y + 0.62, p.z + p.c * 0.02, 0.62, { pane: p })
+    W.item('curtain', 'Занавеска', p.x + p.c * (p.w / 2 + 0.2), p.y + 0.75, p.z + p.c * 0.36, 0.34, { pane: p, curtain: true })
+    W.item('curtain', 'Занавеска', p.x - p.c * (p.w / 2 + 0.2), p.y + 0.75, p.z + p.c * 0.36, 0.34, { pane: p, curtain: true })
+  }
+  // синий свет от окна, когда в комнате темно
+  if (winter)
+    W.panes.forEach((p, i) => {
+      const [a, b, c, d] = [[-16.2, 20, -12.44, 25.06], [-12.44, 20, -9.4, 23.36], [-16.2, 26.2, -11.7, 32]][i]
+      p.moon = Z.lamps.add(p.x, p.y + p.h * 0.62, p.z + p.c * 0.42, 0x3f6cff, i ? 0.7 : 1.15, { range: 6, box: [a, y - 0.2, b, c, y + 3, d] })
+      p.moon.on = 0
+    })
   W.item('pc', 'Старый компьютер', -13.05, y + 1.05, 21.5, 0.5)
   W.item('bag', 'Собрать рюкзак', -13.7, y + 0.2, 22.65, 0.45)
+  W.bag = new THREE.Group()
+  Z.group.add(W.bag)
   W.item('bed', 'Лечь спать', -15.3, y + 0.55, 23.4, 0.7)
   W.item('alarm', 'Будильник', -14.6, y + 0.72, 24.72, 0.25)
   W.item('ball', 'Мяч', -12.68, y + 0.12, 24.5, 0.3)
@@ -415,7 +517,7 @@ export function flat(W, { winter }) {
   W.item('desk_lamp', 'Настольная лампа', -12.8, y + 1.0, 21.0, 0.28, { lamp: W.L.desk })
   sw(W, 'flat', -13.8, y + 1.1, 24.985, W.L.hero)
   sw(W, 'flat', -11.0, y + 1.1, 23.285, W.L.kitchen)
-  sw(W, 'flat', -12.36, y + 1.1, 24.2, W.L.hall, 'Свет', 'x')
+  sw(W, 'flat', -12.36, y + 1.1, 24.62, W.L.hall, 'Свет', 'x')
   sw(W, 'flat', -13.8, y + 1.1, 26.335, W.L.living)
   sw(W, 'flat', -10.2, y + 1.1, 26.185, W.L.bath)
   // --- кухня
@@ -447,8 +549,8 @@ export function flat(W, { winter }) {
   Z.place('bread1', -12.0, y + 0.745, 21.9, 0.4, 0.9)
   plate(W, Z, -11.62, y + 0.74, 21.58, winter)
   for (const [a, b] of [[-11.95, 21.5], [-11.6, 21.2]]) g.cyl(a, y + 0.738, b, 0.028, 0.036, 0.085, ['plaster', 0xe8dfd0, { k: 1, gloss: 0.5 }], { seg: 12 })
-  Z.place('plant1', -10.62, yw, 20.44, 0.2, 0.6)
-  Z.place('plant2', -11.45, yw, 20.44, 1.2, 0.55)
+  Z.place('plant1', -11.3, yw, 20.44, 0.2, 0.6)
+  Z.place('plant2', -11.58, yw, 20.42, 1.2, 0.5)
   D.add(winter ? 'cal_w' : 'cal_s', -12.375, y + 1.55, 22.7, 0.36, 0.52, Math.PI / 2)
   D.add('clockf', -11.0, y + 2.18, 23.292, 0.28, 0.28, Math.PI)
   W.item('fridge', 'Холодильник', -10.3, y + 0.9, 20.75, 0.5)
@@ -488,6 +590,7 @@ export function flat(W, { winter }) {
   W.item('tv', 'Телевизор', -15.4, y + 0.9, 29.4, 0.55)
   W.item('sofa', 'Посидеть', -12.5, y + 0.5, 29.4, 0.6)
   W.item('cabinet', 'Сервант', -14.9, y + 1.1, 26.9, 0.6)
+  cozy(W, { winter, y })
   // ванная
   Z.place('bath', -10.95 + 0.0, y, 28.2, 0, 0.98)
   W.solid(-11.75, 27.85, -10.15, 28.6, y, y + 0.6)
@@ -505,10 +608,10 @@ function quilt(W, Z, x, y, z, winter) {
     ix = []
   for (let i = 0; i <= nx; i++)
     for (let j = 0; j <= nz; j++) {
-      const a = (i / nx - 0.5) * 1.02,
-        b = (j / nz) * 1.42 - 0.92,
+      const a = (i / nx - 0.5) * 1.16,
+        b = (j / nz) * 1.52 - 1.0,
         e = Math.max(0, Math.abs(a) - 0.4)
-      p.push(x + a - Math.sign(a) * e * 0.75, y + 0.665 + 0.03 * Math.sin(b * 5 + a * 3) * Math.cos(a * 6) + 0.035 * Math.max(0, 1 - Math.abs(b - 0.45) * 8) - e * 2.2, z + b)
+      p.push(x + a - Math.sign(a) * e * 0.3, y + 0.735 + 0.03 * Math.sin(b * 5 + a * 3) * Math.cos(a * 6) + 0.035 * Math.max(0, 1 - Math.abs(b - 0.45) * 8) - e * 1.9, z + b)
       u.push(a * 1.6, b * 1.6)
     }
   for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) ix.push(i * (nz + 1) + j, i * (nz + 1) + j + 1, (i + 1) * (nz + 1) + j, (i + 1) * (nz + 1) + j, i * (nz + 1) + j + 1, (i + 1) * (nz + 1) + j + 1)
@@ -524,7 +627,7 @@ function quilt(W, Z, x, y, z, winter) {
   for (const i of ix) g.i.push(s + i)
   // подушка
   const c = ['cloth', 0xe9e4d8, { k: 0.95 }]
-  g.push(x, y + 0.7, z + 0.74, 0.06, 0.16)
+  g.push(x, y + 0.77, z + 0.74, 0.06, 0.16)
   for (const [w, hh, d] of [[0.62, 0.05, 0.38], [0.54, 0.09, 0.31], [0.42, 0.115, 0.22]]) g.box(-w / 2, -hh / 2, -d / 2, w / 2, hh / 2, d / 2, c)
   g.pop()
 }
@@ -547,7 +650,7 @@ function shoe(g, x, y, z, c, boot) {
   g.box(x - 0.038, y + 0.03, z - 0.125, x + 0.038, y + (boot ? 0.24 : 0.1), z - 0.01, m)
 }
 function mirror(W, Z, x, y, z) {
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 1.05), lit(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.03, envMap: Z.env }), Z.lamps, { key: 'mirror', snow: false }))
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 1.05), lit(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.03, envMap: Z.env, envMapIntensity: 2.6 }), Z.lamps, { key: 'mirror', snow: false }))
   m.position.set(x + 0.02, y, z - 0.35)
   m.rotation.y = Math.PI / 2
   Z.group.add(m)

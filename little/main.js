@@ -4,10 +4,11 @@ import * as THREE from 'three'
 import { Game } from './src/game.js'
 import { PRESETS } from './src/render.js'
 import { Film, clock, fresh, goal, goods, endings } from './src/film.js'
+import { N } from './story.js'
 import { S as snd, context, loadAudio, ambience, volume, vol } from './src/audio.js'
 import { arcade } from './src/arcade.js'
 const $ = (id) => document.getElementById(id)
-const storeKey = 'little.2014.v2.'
+const storeKey = 'little.2014.v3.'
 const read = (key, d = null) => {
   try {
     return JSON.parse(localStorage.getItem(storeKey + key)) ?? d
@@ -24,6 +25,11 @@ const write = (key, data) => {
     return false
   }
 }
+// настройки и открытые финалы переезжают из прошлой версии, сохранения начинаются заново: сюжет другой
+try {
+  const old = localStorage.getItem('little.2014.v2.settings')
+  if (old && !localStorage.getItem(storeKey + 'settings')) localStorage.setItem(storeKey + 'settings', old)
+} catch {}
 const bindings = { up: 'KeyW', left: 'KeyA', down: 'KeyS', right: 'KeyD', run: 'ShiftLeft', jump: 'Space', crouch: 'ControlLeft', use: 'KeyE', inventory: 'Tab', throw: 'KeyF' }
 const actions = ['Вперёд', 'Влево', 'Назад', 'Вправо', 'Бег', 'Прыжок', 'Присесть', 'Действие', 'Рюкзак', 'Снежок']
 const label = (k) => ({ ShiftLeft: 'Shift', ShiftRight: 'Shift', ControlLeft: 'Ctrl', ControlRight: 'Ctrl', Space: 'Пробел' })[k] || k.replace(/^Key|^Digit|Left$/g, '') || k
@@ -167,7 +173,14 @@ const ui = {
   score(n, i) {
     const e = $('score')
     e.hidden = n === undefined
+    e.classList.remove('hot')
     if (n !== undefined) e.innerHTML = '<b>' + n + '</b> из 3 　' + '●'.repeat(5 - i) + '○'.repeat(i)
+  },
+  timer(t) {
+    const e = $('score')
+    e.hidden = t === undefined
+    e.classList.toggle('hot', t < 20)
+    if (t !== undefined) e.innerHTML = icon(Clock3) + '<b>' + ((t / 60) | 0) + ':' + String(Math.floor(t % 60)).padStart(2, '0') + '</b> до автобуса'
   },
   charge() {
     return new Promise((ok) => {
@@ -214,7 +227,7 @@ let choice = null,
   shotName = null,
   padAxis = 0
 const film = new Film(G, ui)
-window.LITTLE_APP = { G, film, ui, cfg, keys, clock, fresh, goal, start: (d) => start(d), snd, mode: () => mode, choice: () => choice, skip: () => onSkip?.() }
+window.LITTLE_APP = { G, film, ui, cfg, keys, clock, fresh, goal, N, start: (d) => start(d), snd, mode: () => mode, choice: () => choice, skip: () => onSkip?.() }
 // ---------- загрузка и сезоны
 function progress(k, str) {
   $('bar').firstChild.style.width = k * 100 + '%'
@@ -260,7 +273,7 @@ async function menu() {
     await season(w)
     ui.fade(false, '', 1)
   }
-  film.begin({ ...fresh(), winter: w, stage: w ? 14 : 4, time: w ? '17:05' : '19:35', met: {} })
+  film.begin({ ...fresh(), winter: w, stage: w ? N.hole : N.volga, time: w ? '16:55' : '19:20', met: {} })
   film.jobs = []
   G.npc('misha') && !w && (G.npc('misha').follow = false)
   film.s = null
@@ -322,7 +335,8 @@ function clear() {
   exit = rebinding = null
   $('modal').hidden = $('hud').hidden = true
   $('notice').style.opacity = 0
-  $('choice').hidden = $('power').hidden = $('score').hidden = true
+  $('choice').hidden = $('power').hidden = true
+  if (mode === 'menu' || mode === 'load') $('score').hidden = true
 }
 function panel(title, body, options = [], back) {
   const inMenu = mode === 'menu' || !$('menu').hidden
@@ -539,7 +553,6 @@ async function start(data) {
   } else {
     resume()
     ui.fade(false, '', 1.2)
-    if (s.stage === 9) film.say('mum_wake')
   }
   film.music()
 }

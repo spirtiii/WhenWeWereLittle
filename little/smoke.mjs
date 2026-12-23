@@ -14,7 +14,7 @@ const load = () => {
 const { chromium } = load()
 const arg = (n, d) => (process.argv.includes('--' + n) ? process.argv[process.argv.indexOf('--' + n) + 1] : d)
 const from = +arg('from', 0),
-  to = +arg('to', 19),
+  to = +arg('to', 30),
   answers = arg('answers', '0').split(',').map(Number),
   extra = JSON.parse(arg('state', '{}')),
   side = arg('side', '').split(',').filter(Boolean)
@@ -23,10 +23,10 @@ const page = await b.newPage({ viewport: { width: 480, height: 270 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
 page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : m.text().startsWith('· ') && console.log(m.text())))
-await page.addInitScript(() => localStorage.setItem('little.2014.v2.settings', '{"q":0}'))
+await page.addInitScript(() => localStorage.setItem('little.2014.v3.settings', '{"q":0}'))
 await page.goto(pathToFileURL(resolve('../index.html')).href)
 const log = await page.evaluate(
-  async ({ from, to, answers, extra, side }) => {
+  async ({ from, to, answers, extra, side, late }) => {
     const A = window.LITTLE_APP,
       log = { a: [], push: (t) => console.log('· ' + log.a[log.a.push(t) - 1]) },
       zz = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -35,7 +35,7 @@ const log = await page.evaluate(
     const { G, film } = A
     A.clock.k = 30
     const s0 = { ...A.fresh(), ...extra }
-    if (from >= 9) Object.assign(s0, { winter: true })
+    if (from >= A.N.wbed) Object.assign(s0, { winter: true })
     s0.stage = from
     s0.time = A.goal(s0).time
     let ans = 0
@@ -54,7 +54,7 @@ const log = await page.evaluate(
       }
       throw new Error('сцена не закончилась: стадия ' + film.s?.stage + ' busy ' + film.busy + ' scene ' + film.scene + ' mode ' + A.mode())
     }
-    const start = A.start({ s: s0, pos: from === 0 || from === 9 ? null : from >= 13 ? { x: -8, y: 0, z: 13, yaw: 0 } : undefined })
+    const start = A.start({ s: s0, pos: undefined })
     for (let i = 0; i < 4000 && A.mode() !== 'play'; i++) await zz(20)
     await settle()
     await start
@@ -113,7 +113,7 @@ const log = await page.evaluate(
             key = c.i + a + ',' + (c.j + b) + ',' + Math.round(y)
           if (seen.has(key) || y - c.y > 0.42 || c.y - y > 0.6) continue
           V.set(x, y, z)
-          if (W.collide(V, 0.27, 1.45)) continue
+          if (W.collide(V, c.g < 3 ? 0.14 : 0.27, 1.45)) continue
           seen.add(key)
           const n = { x, y, z, i: c.i + a, j: c.j + b, p: c, g: c.g + 1 }
           n.f = n.g + h(n)
@@ -127,7 +127,8 @@ const log = await page.evaluate(
       return r
     }
     async function walk(o) {
-      const it = () => G.world.items.find((i) => i.id === o && (!i.npc || !i.npc.hidden) && (i.npc || i.on))
+      const near = (i) => i.p.distanceTo(G.player.p),
+        it = () => G.world.items.filter((i) => i.id === o && (!i.npc || !i.npc.hidden) && (i.npc || i.on)).sort((a, b) => near(a) - near(b))[0]
       let target = it()
       if (!target) throw new Error('нет цели ' + o + ' на стадии ' + film.s.stage)
       const p = G.player,
@@ -153,6 +154,23 @@ const log = await page.evaluate(
       }
       throw new Error('не навести прицел на ' + o + ': под прицелом ' + G.active?.id + ' на ' + p.p.x.toFixed(2) + ',' + p.p.z.toFixed(2) + ' цель ' + target.p.x.toFixed(2) + ',' + target.p.y.toFixed(2) + ',' + target.p.z.toFixed(2))
     }
+    // идти к точке, пока не выполнится условие
+    async function run(to, ok, reach = 1.4, max = 60) {
+      const p = G.player
+      for (let i = 0; i < max && !ok(); i++) {
+        const t = to(),
+          way = path(G.player.p.clone().set(t.x, 1.1, t.z), reach).slice(0, 26)
+        for (const c of way) {
+          for (let k = 0; k < 30 && !ok() && Math.hypot(c.x - p.p.x, c.z - p.p.z) > 0.2; k++) {
+            for (const d of G.world.doors) if (!d.t && Math.hypot(d.mid.x - p.p.x, d.mid.z - p.p.z) < 1.4 && Math.abs(d.mid.y - 1 - p.p.y) < 1) film.door(d.item)
+            p.yaw = Math.atan2(p.p.x - c.x, p.p.z - c.z)
+            A.ui.tick(0.04, { z: -1, run: true })
+          }
+        }
+        step(4)
+        await zz(4)
+      }
+    }
     try {
       for (const o of side) {
         const r = await walk(o)
@@ -162,21 +180,60 @@ const log = await page.evaluate(
       }
       for (let i = 0; i < 40 && film.s && film.s.stage < to && A.mode() !== 'panel'; i++) {
         const st = film.s.stage,
-          n = film.s.cart.length
-        if (st === 0 || st === 9) {
+          n = film.s.cart.length + film.s.plugs.length + (film.s.duel || 0) + !!film.s.roofkey
+        if (st === 0 || st === A.N.wbed) {
           film.use()
           await settle()
           log.push(st + ' встал')
           continue
         }
+        if (st === A.N.chase) {
+          const t0 = G.time,
+            n = G.npcs.find((k) => k.d.hat)
+          await run(() => ({ x: 41.5, z: 4 }), () => !G.room, 1, 6)
+          await run(() => n.p, () => film.s.stage !== st || film.busy)
+          await settle(3000)
+          log.push(st + ' догнал за ' + ((G.time - t0) | 0) + ' с, ' + (film.s.fast ? 'сам' : 'выдохся'))
+          continue
+        }
+        if (st === A.N.bus) {
+          const t0 = G.time
+          if (G.player.p.y > 12) await walk('hatch2'), await film.use(G.active), await settle()
+          if (late) for (let i = 0; i < 3000 && !film.end; i++) A.ui.tick(0.04, {}), i % 40 || (await zz(2))
+          else await run(() => ({ x: 35.4, z: 21.4 }), () => film.end || film.busy, 1.2)
+          log.push(st + ' автобус, ' + ((G.time - t0) | 0) + ' с')
+          await settle(6000)
+          continue
+        }
+        if (st === A.N.key && film.s.duel && !film.s.roofkey) {
+          const n = G.npc('slava')
+          for (let i = 0; i < 160 && !film.s.roofkey; i++) {
+            const c = G.R.camera.position,
+              h = n.head
+            G.player.yaw = Math.atan2(c.x - h.x, c.z - h.z)
+            G.player.pitch = Math.atan2(h.y - 0.25 - c.y, Math.hypot(h.x - c.x, h.z - c.z)) + n.dist * 0.012
+            if (!film.busy) G.throwSnow()
+            step(22)
+            await zz(4)
+          }
+          await settle(3000)
+          log.push(st + ' дуэль, ключ ' + !!film.s.roofkey)
+          continue
+        }
         const g = A.goal(film.s),
-          r = await walk(g.id)
+          to = G.world.items.find((i) => i.id === g.id && (!i.npc || !i.npc.hidden) && (i.npc || i.on))
+        if (G.player.p.y > 12 && to?.p.y < 12) {
+          await walk('hatch2')
+          await film.use(G.active)
+          await settle()
+        }
+        const r = await walk(g.id)
         const u = film.use(G.active)
         await Promise.race([u, settle(4000)])
         await settle(4000)
         log.push(st + ' ' + g.id + ' · ' + r)
         if (A.mode() === 'panel') break
-        if (film.s && film.s.stage === st && film.s.cart.length === n) throw new Error('стадия ' + st + ' не сдвинулась')
+        if (film.s && film.s.stage === st && film.s.cart.length + film.s.plugs.length + (film.s.duel || 0) + !!film.s.roofkey === n) throw new Error('стадия ' + st + ' не сдвинулась')
       }
       log.push('конец: ' + (A.mode() === 'panel' ? document.querySelector('#modal h2').textContent : 'стадия ' + film.s.stage) + ' · ' + JSON.stringify(film.s))
     } catch (e) {
@@ -184,7 +241,7 @@ const log = await page.evaluate(
     }
     return log.a
   },
-  { from, to, answers, extra, side },
+  { from, to, answers, extra, side, late: process.argv.includes('--late') },
 )
 if (arg('shots')) await page.screenshot({ path: arg('shots') })
 await b.close()

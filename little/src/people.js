@@ -103,7 +103,7 @@ if(kd>1.5&&kd<2.5){diffuseColor.rgb*=uShift;}
 if(kd<.5){diffuseColor.rgb*=vec3(1.04,.97,.93);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.2,.84,.8),uFrost*vC.z*smoothstep(.6,.2,ns(vMapUv*1.3)));}
 diffuseColor.rgb*=.55+.45*vC.y;`,
     rough: 'roughnessFactor=kd<.5?.52:kd<1.5?.46:kd<2.5?.88:.09;',
-    end: `if(kd<.5){float bl=pow(1.-max(dot(normal,geometryViewDir),0.),3.);reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.5,.16,.08)*bl*.35;}
+    end: `if(kd<.5){float bl=pow(clamp(1.-dot(normal,geometryViewDir),0.,1.),3.);reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.5,.16,.08)*bl*.35;}
 if(uFrost>0.)reflectedLight.indirectDiffuse*=1.75;`,
   })
 }
@@ -113,6 +113,11 @@ const _q = new THREE.Quaternion(),
   _w = new THREE.Vector3(),
   X = new THREE.Vector3(1, 0, 0)
 const UPPER = new Set(['spine_02', 'spine_03', 'neck_01', 'head', 'clavicle_l', 'clavicle_r', 'upperarm_l', 'upperarm_r', 'lowerarm_l', 'lowerarm_r', 'hand_l', 'hand_r'])
+const TOP = { cold: 'cold', phone: 'phone' },
+  // где наклон головы и кисти сделаны нарочно
+  BENT = new Set(['laugh', 'child', 'sweep', 'push', 'throw', 'kick', 'stretch'])
+const ID = new THREE.Quaternion(),
+  FW = new THREE.Vector3()
 export class Actor {
   constructor(src, lamps, env, { shift = [1, 1, 1], scale = 1, winter = false } = {}) {
     const h = src.h
@@ -155,7 +160,9 @@ export class Actor {
     this.mood = 0
     this.blink = 1 + Math.random() * 4
     this.sway = Math.random() * 9
-    this.curl(0.32)
+    this.chain = ['pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head'].map(this.bone)
+    this.hands = ['hand_l', 'hand_r'].map(this.bone)
+    this.curl(0.62)
   }
   // расслабленно согнутые пальцы (или кулак)
   curl(k) {
@@ -164,14 +171,27 @@ export class Actor {
         const i = this.src.h.bones.indexOf(n + '_' + s)
         return new THREE.Vector3().fromArray(this.src.h.b, i * 3)
       }
-      const a = g('pinky_01').sub(g('index_01')).normalize()
+      const a = g('pinky_01').sub(g('index_01')).normalize(),
+        mid = g('middle_02').sub(g('middle_01')).normalize()
       if (s === 'r') a.negate()
-      for (const f of ['index', 'middle', 'ring', 'pinky']) for (const j of [1, 2, 3]) this.bone(`${f}_0${j}_${s}`).quaternion.setFromAxisAngle(a, -k * (j === 1 ? 0.7 : 1.1) * (f === 'index' ? 0.75 : 1))
+      for (const f of ['index', 'middle', 'ring', 'pinky'])
+        for (const j of [1, 2, 3]) {
+          const q = this.bone(`${f}_0${j}_${s}`).quaternion.setFromAxisAngle(a, -k * (j === 1 ? 0.7 : 1.1) * (f === 'index' ? 0.75 : 1))
+          // пальцы вместе, а не веером
+          if (j === 1) q.multiply(_q.setFromUnitVectors(g(f + '_02').sub(g(f + '_01')).normalize(), mid))
+        }
       const d = g('thumb_02').sub(g('thumb_01')).normalize()
+      this.bone('thumb_01_' + s).quaternion.setFromUnitVectors(d, d.clone().lerp(mid, 0.55).normalize())
       for (const j of [2, 3]) this.bone(`thumb_0${j}_${s}`).quaternion.setFromAxisAngle(new THREE.Vector3().crossVectors(d, a).normalize(), k * 0.5)
     }
   }
   play(c, { fade = 0.28, speed = 1, t, once } = {}) {
+    // ноги стоят спокойно, а руки греются или держат телефон
+    const top = TOP[c]
+    if (top) c = 'idle'
+    if (top || this.top) this.overlay(top, 0.92)
+    this.top = top
+    if (c === 'idle2') c = 'idle3'
     if (!CL.c[c]) throw new Error('нет движения ' + c)
     if (this.a.c === c && !once) {
       this.a.v = speed
@@ -240,6 +260,26 @@ export class Actor {
     }
     this.sway += dt
     this.bone('spine_02').quaternion.multiply(_q.setFromAxisAngle(X, Math.sin(this.sway * 1.7) * 0.012))
+    // кисти продолжают руку, подбородок поднят: в записях движений люди смотрят под ноги
+    for (const h of this.hands) h.quaternion.slerp(ID, 0.72)
+    if (!BENT.has(this.a.c)) {
+      if (this.a.c === 'sit2') {
+        // сидя спина почти прямая
+        _q.identity()
+        for (let i = 0; i < 4; i++) _q.multiply(this.chain[i].quaternion)
+        FW.set(0, 1, 0).applyQuaternion(_q)
+        const lean = Math.atan2(FW.z, FW.y) - 0.1
+        if (lean > 0) for (const i of [1, 2]) this.chain[i].quaternion.multiply(_q.setFromAxisAngle(X, -lean * 0.36 * (this.f < 1 ? this.f : 1)))
+      }
+      _q.identity()
+      for (const b of this.chain) _q.multiply(b.quaternion)
+      FW.set(0, 0, 1).applyQuaternion(_q)
+      const down = Math.asin(THREE.MathUtils.clamp(-FW.y, -1, 1)) - 0.05
+      if (down > 0) {
+        this.neck.quaternion.multiply(_q.setFromAxisAngle(X, -down * 0.45))
+        this.head.quaternion.multiply(_q.setFromAxisAngle(X, -down * 0.5))
+      }
+    }
     // взгляд на цель
     let ty = 0,
       tp = 0

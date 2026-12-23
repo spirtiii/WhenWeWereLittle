@@ -42,7 +42,7 @@ const mode = () => page.evaluate(() => LITTLE_APP.mode()),
     await is('menu')
   },
   jump = (o, at) => page.evaluate(([o, at]) => LITTLE_APP.start({ s: { ...LITTLE_APP.fresh(), ...o }, pos: at }), [o, at])
-await page.addInitScript(() => localStorage.getItem('little.2014.v2.settings') || localStorage.setItem('little.2014.v2.settings', '{"q":0,"far":90}'))
+await page.addInitScript(() => localStorage.getItem('little.2014.v3.settings') || localStorage.setItem('little.2014.v3.settings', '{"q":0,"far":90}'))
 if (what === 'pad')
   await page.addInitScript(() => {
     window.PAD = { axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }
@@ -61,7 +61,7 @@ if (what === 'desktop') {
   await page.locator('footer button[title="Авторы"]').click()
   check('авторы: модели перечислены', (await page.locator('.credits li').count()) > 60)
   await click('Назад')
-  await jump({ stage: 3, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
+  await jump({ stage: 4, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
   check('игра началась', await is('play'))
   await until(() => !LITTLE_APP.film.busy)
   const p0 = await pos()
@@ -76,7 +76,7 @@ if (what === 'desktop') {
   check('пауза по Esc', await is('panel', 4000))
   await shot('пауза')
   await click('Сохранить')
-  check('ручное сохранение', (await is('play', 4000)) && (await page.evaluate(() => !!localStorage['little.2014.v2.manual'])))
+  check('ручное сохранение', (await is('play', 4000)) && (await page.evaluate(() => !!localStorage['little.2014.v3.manual'])))
   await page.keyboard.press('Escape')
   await is('panel', 4000)
   await click('Настройки')
@@ -98,7 +98,7 @@ if (what === 'desktop') {
   await page.keyboard.up('KeyI')
 }
 if (what === 'save') {
-  await jump({ stage: 3, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
+  await jump({ stage: 4, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
   await is('play')
   await page.waitForTimeout(1500)
   await page.evaluate(() => dispatchEvent(new Event('pagehide')))
@@ -111,7 +111,7 @@ if (what === 'save') {
 if (what === 'touch') {
   check('кнопки сразу сенсорные', await page.evaluate(() => document.body.classList.contains('touch')))
   await shot('меню')
-  await jump({ winter: true, stage: 17, time: '16:20', shared: true }, { x: -14, y: 0, z: 9, yaw: 0.4 })
+  await jump({ winter: true, stage: 23, time: '14:35' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
   await is('play')
   await until(() => !LITTLE_APP.film.busy)
   await page.waitForTimeout(600)
@@ -154,7 +154,7 @@ if (what === 'touch') {
 if (what === 'pad') {
   const set = (i, v) => page.evaluate(([i, v]) => (PAD.buttons[i].pressed = v), [i, v]),
     press = async (i) => (await set(i, true), await page.waitForTimeout(700), await set(i, false), await page.waitForTimeout(500))
-  await jump({ stage: 3, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
+  await jump({ stage: 4, time: '09:05' }, { x: -14, y: 0, z: 9, yaw: 0.4 })
   await is('play')
   await until(() => !LITTLE_APP.film.busy)
   const p0 = await pos(),

@@ -1,7 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync } from 'node:fs'
-import { fresh, interact, goal, ending, endings, steps, goods } from './story.js'
+import { fresh, interact, goal, ending, endings, steps, goods, N, WINTER, WRAPS, reunion, snowHit } from './story.js'
 import { T, who } from './lines.js'
 // проходит игру с заданными ответами; ключ ответа — первый вариант выбора
 async function play(pick = {}, side = []) {
@@ -22,30 +21,39 @@ async function play(pick = {}, side = []) {
       s.time = goal(s).time
     },
     toast() {},
-    memory: (k, v) => (seen[k] = v),
+    memory: (k, v) => (assert.ok(k && v), (seen[k] = v)),
     finish: async (e) => (end = e),
     penalty: async () => pick.goals ?? 3,
     mini: async () => pick.mini ?? true,
-    sleep: async () => Object.assign(s, { winter: true, stage: 9, time: '06:00', money: 0, items: s.items.filter((i) => i === 'Звёздочка'), met: {} }),
+    near: () => true,
+    sleep: async () => Object.assign(s, { winter: true, stage: WINTER, time: '06:00', money: 0, items: s.items.filter((i) => i === 'Звёздочка'), met: {} }),
+    reunion: () => reunion(api),
+    duel: async () => {
+      for (let i = 0; i < 3; i++) await snowHit({ id: 'slava' }, api)
+    },
+    bus: async () => (await api.say(pick.late ? 'e1' : 'm_bus_ok'), api.finish(pick.late ? 1 : 3)),
   }
-  for (const k of ['eat', 'sitDown', 'dress', 'follow', 'leave', 'build', 'show', 'hide', 'bury', 'shout', 'catHome', 'push', 'carry', 'kidRide', 'classIn', 'classOut', 'bag', 'dialtone', 'call']) api[k] = async () => {}
-  for (let i = 0; i < 80 && end === null; i++) {
-    for (const [stage, id] of side) if (stage === s.stage && !seen[stage + id]) (seen[stage + id] = 1), await interact({ id }, api)
-    if ([0, 9].includes(s.stage)) api.next()
-    else await interact({ id: goal(s).id }, api)
+  for (const k of ['eat', 'sitDown', 'dress', 'follow', 'leave', 'build', 'show', 'bury', 'shout', 'push', 'carry', 'kidRide', 'classIn', 'classOut', 'bag', 'dialtone', 'openWindow', 'toggleWindow', 'signal', 'travel', 'slam', 'light', 'rummage']) api[k] = async () => {}
+  for (let i = 0; i < 120 && end === null; i++) {
+    for (const [stage, id, k] of side) if (N[stage] === s.stage && !seen[stage + id + k]) (seen[stage + id + k] = 1), await interact({ id, k }, api)
+    const g = goal(s)
+    if (['bed', 'wbed'].includes(g.key)) api.next()
+    else if (g.key === 'chase') await interact({ id: 'caught', slow: pick.slow }, api)
+    else await interact({ id: g.key === 'letter' ? pick.letter || 'aunt' : g.id, k: s.plugs.length }, api)
   }
   return { s, end, said, seen }
 }
-const LEAN = 'Отдать шнурки от кед'
-test('шесть и больше финалов достижимы честной игрой', async () => {
+const COLD = { h_help: 0, h_trio: 0, h_swear: 1, letter: 'mum', h_why: 2 }
+test('все восемь финалов достижимы честной игрой', async () => {
   const runs = {
-    0: [{ h_promise: 1, h_tell: 0 }, []],
-    1: [{ h_promise: 1, 'Помочь маме': 0, [LEAN]: 1, h_tell: 1, h_forget: 0 }, []],
-    2: [{ 'Набрать номер': 1 }, []],
-    3: [{ h_promise: 0, h_tell: 0, 'Помочь маме': 0, [LEAN]: 1, h_forget: 0, h_half: 1 }, []],
-    4: [{ h_promise: 0, h_tell: 1, 'Помочь маме': 1 }, []],
-    5: [{ 'Помочь маме': 0, h_tell: 1 }, [[3, 'pc'], [10, 'pc']]],
-    6: [{ h_promise: 1, 'Помочь маме': 0, [LEAN]: 1, h_tell: 1, h_forget: 0 }, [[4, 'key'], [4, 'serega'], [4, 'cat'], [4, 'aunt']]],
+    0: [{ h_trio: 1 }, [['hole', 'serega']]],
+    1: [{ ...COLD, late: 1 }, []],
+    2: [{ 'Открыть жестянку': 1 }, []],
+    3: [COLD, []],
+    4: [{ h_trio: 1, letter: 'mum' }, []],
+    5: [{ letter: 'mum', h_help: 1 }, [['volga', 'pc'], ['kasha', 'pc'], ['pipe', 'kittens']]],
+    6: [{ letter: 'mum', h_help: 1 }, [['volga', 'key'], ['volga', 'serega'], ['goal', 'aunt'], ['hole', 'aunt'], ['hole', 'katya']]],
+    7: [{ letter: 'mum', h_help: 1, goals: 1 }, []],
   }
   const got = new Set()
   for (const [e, [p, side]] of Object.entries(runs)) {
@@ -54,25 +62,45 @@ test('шесть и больше финалов достижимы честно�
     assert.ok(T['e' + e], 'нет текста финала')
     got.add(r.end)
   }
-  assert.equal(got.size, 7)
+  assert.equal(got.size, 8)
 })
 test('секретный финал требует обоих эпизодов', () => {
-  assert.notEqual(ending({ star: true, help: true, trust: 3 }, true), 5)
-  assert.notEqual(ending({ code: true, help: true, trust: 3 }, true), 5)
-  assert.equal(ending({ star: true, code: true, help: true, trust: 3 }, true), 5)
+  assert.notEqual(ending({ star: true, trust: 3 }), 5)
+  assert.notEqual(ending({ code: true, trust: 3 }), 5)
+  assert.equal(ending({ star: true, code: true, trust: 3 }), 5)
 })
 test('зимние встречи помнят лето', async () => {
-  const good = await play({ goals: 4 }, [[4, 'slava'], [4, 'dimka'], [13, 'slava'], [16, 'dimka'], [14, 'aunt'], [16, 'serega']])
-  assert.ok(good.said.includes('slava_good') && good.said.includes('dimka_help') && good.said.includes('aunt_bag2') && good.said.includes('serega_started'))
-  const bad = await play({ goals: 1 }, [[4, 'slava'], [13, 'slava']])
-  assert.ok(bad.said.includes('slava_lose') && bad.said.includes('slava_bad') && !bad.said.includes('slava_good'))
+  const good = await play({ goals: 1 }, [['hole', 'serega'], ['key', 'serega'], ['hole', 'aunt'], ['key', 'aunt']])
+  for (const i of ['sl_share', 'sl_wfriend', 'serega_started', 's_w_love', 'aunt_bag2', 'aunt_w_love']) assert.ok(good.said.includes(i), i)
+  const bad = await play({ h_why: 2, letter: 'mum' })
+  for (const i of ['sl_wkey', 'sl_whit1', 'sl_whit', 'keep']) assert.ok(bad.said.includes(i), i)
+  assert.ok(!bad.said.includes('sl_wfriend'))
+})
+test('подвал: свет не включить без трёх пробок', async () => {
+  const s = { ...fresh(), stage: N.plugs, plugs: [0, 1] }
+  let lit = 0
+  await interact({ id: 'panel' }, { s, toast() {}, say: async () => {}, next: () => lit++, light: async () => {} })
+  assert.equal(lit, 0)
+})
+test('письмо можно отдать двоим или не отдать', async () => {
+  for (const [who, k] of [['aunt', 'v'], ['serega', 's'], ['mum', 'no']]) assert.equal((await play({ letter: who })).s.letter, k)
 })
 test('покупки считаются до рубля', async () => {
-  const r = await play({}, [[14, 'ice']])
+  const r = await play({}, [['shop', 'ice']])
   assert.equal(goods.bread[1] + goods.milk[1] + goods.apple[1], 93)
   assert.equal(r.s.money, 7)
 })
-test('у каждого шага есть цель, у каждой реплики говорящий', () => {
-  assert.equal(steps.length, 19)
+test('каждая реплика звучит в игре, у каждого шага есть цель', async () => {
+  const used = new Set()
+  const every = [
+    [{}, []],
+    [{ h_trio: 1, h_help: 1, h_honest: 1, 'Прочитать письмо': 1, h_stay: 1, h_moving: 1, h_called: 1, 'Написать про карту и крышу': 1, h_lena_in: 1, h_forgive: 1, slow: 1, 'Отдать шнурки от кед': 1, letter: 'serega', goals: 1 }, []],
+    [{ ...COLD, 'Написать про карту и крышу': 2 }, []],
+  ]
+  for (const [p, side] of every) (await play(p, side)).said.forEach((i) => used.add(i))
+  const src = (await import('node:fs')).readFileSync(new URL('./story.js', import.meta.url), 'utf8') + ['film', 'crowd'].map((f) => (0, process.getBuiltinModule('fs').readFileSync)(new URL('./src/' + f + '.js', import.meta.url), 'utf8')).join('') + process.getBuiltinModule('fs').readFileSync(new URL('./main.js', import.meta.url), 'utf8')
+  for (const id in T) assert.ok(used.has(id) || src.includes("'" + id + "'") || /^e\d$/.test(id), 'реплика нигде не звучит: ' + id)
+  assert.equal(steps.length, 30)
+  assert.equal(WRAPS, 12)
   for (const [id, [w, t]] of Object.entries(T)) assert.ok(who[w] && t.length > 2, id)
 })

@@ -103,7 +103,7 @@ function sample(p, n) {
     }
   })())
 }
-const ZONE = { flat: ['flat', 0.5], stairs: ['stairs', 0.85], shop: ['shop', 0.55], school: ['school', 0.7], out: ['out', 0.16] }
+const ZONE = { flat: ['flat', 0.5], stairs: ['stairs', 0.85], cellar: ['stairs', 0.6], shop: ['shop', 0.55], school: ['school', 0.7], out: ['out', 0.16] }
 export const S = {
   groups: {},
   last: {},
@@ -226,12 +226,12 @@ export const S = {
   },
   zone(room) {
     if (!X) return
-    const z = { hero: 'flat', kitchen: 'flat', hall: 'flat', living: 'flat', bath: 'flat', stairs: 'stairs', shop: 'shop', class: 'school', schoolhall: 'school' }[room] || 'out'
+    const z = { hero: 'flat', kitchen: 'flat', hall: 'flat', living: 'flat', bath: 'flat', stairs: 'stairs', cellar: 'cellar', shop: 'shop', class: 'school', schoolhall: 'school' }[room] || 'out'
     S.where = z
     for (const k in imp) imp[k].gain.setTargetAtTime(k === ZONE[z][0] ? ZONE[z][1] : 0, X.currentTime, 0.12)
   },
   // реплика: возвращает { dur, done, level(), stop() }
-  async speak(id, { at, phone, v = 1 } = {}) {
+  async speak(id, { at, phone, v = 1, lp, free } = {}) {
     if (!X || X.state !== 'running') return null
     const b = await sample('voice', id)
     if (!b) return null
@@ -256,6 +256,11 @@ export const S = {
       w.curve = c
       o = o.connect(h).connect(l).connect(w)
     }
+    if (lp) {
+      const f = X.createBiquadFilter()
+      f.frequency.value = lp
+      o = o.connect(f)
+    }
     let pn = null
     if (at) {
       pn = S.pan(at())
@@ -263,8 +268,7 @@ export const S = {
       pn.rolloffFactor = 0.9
       o = o.connect(pn)
       o.connect(wet)
-      S.voicePan = pn
-      S.voiceAt = at
+      if (!free) (S.voicePan = pn), (S.voiceAt = at)
     }
     o.connect(voi)
     let end
@@ -320,7 +324,8 @@ export const S = {
   },
 }
 // Атмосфера: что слышно именно здесь, именно сейчас
-let next = 3
+let next = 3,
+  drip = 1
 export function ambience(G, dt) {
   if (!X || !G.world) return
   const w = G.winter,
@@ -329,13 +334,15 @@ export function ambience(G, dt) {
     z = S.where || 'out',
     out = z === 'out',
     eve = w ? 1 : THREE.MathUtils.smoothstep(h, 19.6, 21),
-    open = out ? 1 : z === 'flat' ? (w ? 0.1 : r === 'hero' || r === 'kitchen' ? 0.55 : 0.25) : z === 'stairs' ? 0.22 : 0.08,
-    lp = out ? 20000 : z === 'flat' && !w ? 5200 : 900
+    air = z === 'flat' ? G.world.panes.reduce((a, p, i) => Math.max(a, p.a * (r === ['hero', 'kitchen', 'living'][i] ? 1 : 0.45)), 0) : 0,
+    cave = z === 'cellar',
+    open = out ? 1 : cave ? 0.02 : z === 'flat' ? 0.1 + 0.8 * air : z === 'stairs' ? 0.22 : 0.08,
+    lp = out ? 20000 : z === 'flat' ? 800 + 9000 * air * air : 900
   const o = { lp }
   if (!w) {
     S.loop('summer', open * (1 - eve * 0.85) * 1.1, o)
     S.loop('swifts', open * (1 - eve) * (h > 7 ? 0.7 : 0.2), o)
-    S.loop('kids', open * (h > 8 && h < 20.7 ? 0.4 : 0), o)
+    S.loop('kids', open * (h > 8 && h < 20.7 ? 0.85 : 0), o)
     S.loop('crickets', open * eve * 1.1, o)
     S.loop('nightcity', open * eve * 0.7, o)
   } else {
@@ -344,17 +351,19 @@ export function ambience(G, dt) {
     S.loop('blizzard', open * (G.storm || 0), o)
   }
   S.loop('clock', z === 'flat' ? 0.8 : 0)
-  S.loop('radiator', z === 'flat' && w ? 0.7 : 0)
+  S.loop('radiator', cave ? 1.1 : z === 'flat' && w ? 0.7 : 0)
   S.loop('fridge', r === 'kitchen' ? 0.8 : z === 'flat' ? 0.2 : 0)
-  S.loop('stairs', z === 'stairs' ? 1 : 0)
+  S.loop('stairs', z === 'stairs' ? 1 : cave ? 0.7 : 0)
   S.loop('market', z === 'shop' ? 1 : 0)
   S.loop('school', z === 'school' ? (r === 'class' ? 0.35 : 1) : 0)
   S.loop('pcfan', G.pcOn && r === 'hero' ? 0.8 : 0)
   S.loop('tv', G.tvOn && z === 'flat' ? (r === 'living' ? 0.9 : 0.25) : 0, { lp: r === 'living' ? 7000 : 900 })
   S.loop('wheels', G.player?.mode === 'bike' ? Math.min(0.7, Math.abs(G.player.sp || 0) * 0.13) : 0, { t: 0.4 })
   // редкие далёкие звуки
+  // в подвале капает
+  if (cave && (drip -= dt) < 0) (drip = 0.7 + Math.random() * 1.5), S.play('tap_drop', { p: new THREE.Vector3(206.8, 1.2, 6.3), v: 0.6, r: 0.9 + Math.random() * 0.25 })
   next -= dt
-  if (next < 0) {
+  if (next < 0 && !cave) {
     next = 9 + Math.random() * 17
     const a = Math.random() * 6.28,
       p = S.ear.clone().add(new THREE.Vector3(Math.cos(a) * 26, 3, Math.sin(a) * 26)),

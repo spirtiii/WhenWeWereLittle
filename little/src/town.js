@@ -4,6 +4,7 @@ import { Geo } from './kit.js'
 import { Windows } from './world.js'
 import { GroundMap, ground, grass, trees, gh } from './veg.js'
 import { lit, U, EXTRA, mulberry } from './mat.js'
+import { playground, extras, horizon } from './yard.js'
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z)
 export const FL = (k) => 0.9 + 2.8 * k
 const BRICK = ['brick', 0xd2c4a8, { k: 0.93 }],
@@ -320,7 +321,7 @@ export async function town(W, packs, { winter, q }) {
       W.solid(Math.min(a, c) - 0.05, Math.min(b, d) - 0.05, Math.max(a, c) + 0.05, Math.max(b, d) + 0.05, 0, h)
     }
   }
-  for (const [a, b] of [[-31.5, -26], [-22, -10], [-6, 6], [10, 22], [26, 31.5]]) fence([[a, 19.6], [a, 17.4], [b, 17.4], [b, 19.6]], 0.62, 0x6d8a5e)
+  for (const [a, b] of [[-31.5, -28.4], [-19.6, -12.4], [-3.6, 3.6], [12.4, 19.6], [28.4, 31.5]]) fence([[a, 19.6], [a, 17.4], [b, 17.4], [b, 19.6]], 0.62, 0x6d8a5e)
   // --- детская площадка
   Z.chunk()
   Z.place('play1', -8.2, 0, -2.6, 0.25, 1)
@@ -466,7 +467,7 @@ export async function town(W, packs, { winter, q }) {
     g.box(-0.1, -0.03, -0.24, 0.1, 0, 0.24, ['plaster', 0xffe6b0, { k: 1 }])
     g.pop()
     W.solid(x - 0.13, z - 0.13, x + 0.13, z + 0.13, 0, 5)
-    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, 0xffa93e, winter ? 52 : 50, { range: winter ? 16 : 21, cone: 0.12 })
+    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, winter ? 0xffbe84 : 0xffa93e, winter ? 26 : 50, { range: winter ? 13 : 21, cone: 0.12 })
     W.street.push(l)
   }
   lamp(-17, 10.9, 0)
@@ -517,15 +518,35 @@ export async function town(W, packs, { winter, q }) {
   }
   W.cars = cars
   // --- остановка и дорога
-  Z.place('stop3', 34, 0, 23, Math.PI / 2)
+  {
+    // павильон остановки: бетон, волнистая крыша, лавка и объявления
+    const C = ['concrete', 0xd2c6a8, { k: 0.8 }],
+      B = ['plaster', 0x3f7f9c, { k: 1 }],
+      Y = ['plaster', 0xd8a83a, { k: 1 }],
+      LV = ['planks', 0x8a4a2c, { k: 0.85 }]
+    g.box(32.45, 0, 20.6, 32.62, 2.35, 25.4, C)
+    for (const z of [20.6, 25.24]) g.box(32.45, 0, z, 33.75, 2.35, z + 0.16, C)
+    g.box(32.625, 0.75, 20.78, 32.635, 1.0, 25.22, B)
+    g.box(32.625, 1.02, 20.78, 32.635, 1.12, 25.22, Y)
+    for (let i = 0; i < 12; i++) g.box(32.2 + i * 0.19, 2.35 + Math.sin(i * 1.05) * 0.035 + i * 0.012, 20.35, 32.4 + i * 0.19, 2.43 + Math.sin(i * 1.05) * 0.035 + i * 0.012, 25.65, ['profile', 0x5f8fa4, { k: 0.8 }])
+    for (const z of [20.75, 25.25]) g.box(34.05, 0, z - 0.05, 34.15, 2.45, z + 0.05, IRON)
+    for (const z of [21.4, 23, 24.6]) g.box(32.75, 0, z - 0.05, 33.1, 0.42, z + 0.05, ['concrete', 0x9a9080, { k: 0.8 }])
+    for (const x of [32.72, 32.86, 33.0]) g.box(x, 0.42, 21.1, x + 0.11, 0.46, 24.9, LV)
+    for (const [n, z, w, h, t] of [['list', 21.5, 0.32, 0.44, 0.03], ['note', 22.0, 0.22, 0.3, -0.05], ['news', 23.6, 0.36, 0.48, 0.02], ['notice', 24.4, 0.3, 0.4, -0.02]]) D.add(n, 32.642, 1.55, z, w, h, Math.PI / 2, { rz: t })
+    W.solid(32.4, 20.55, 33.75, 20.8, 0, 2.3)
+    W.solid(32.4, 25.2, 33.75, 25.45, 0, 2.3)
+    g.cyl(34.4, 0, 20.4, 0.15, 0.19, 0.5, ['metal', 0x6a7a5a, { k: 0.8 }], { seg: 12 })
+  }
   W.solid(32.4, 20.6, 32.9, 25.4, 0, 2.3)
   g.tube([[35.5, 0, 20], [35.5, 2.6, 20]], 0.035, IRON)
   D.add('stop', 35.5, 2.15, 19.96, 0.5, 0.67, Math.PI)
   D.add('stop', 35.5, 2.15, 20.04, 0.5, 0.67, 0)
   for (let z = -92; z < 60; z += 6) g.box(39.62, 0.004, z, 39.76, 0.009, z + 2.6, ['plaster', 0xd8d4c4, { k: 1, snow: 0 }], { skip: 'yxXzZ' })
   for (let k = 0; k < 7; k++) g.box(36.4 + k * 1.0, 0.004, -12.6, 36.9 + k * 1.0, 0.009, -9, ['plaster', 0xe0dccb, { k: 1, snow: 0 }], { skip: 'yxXzZ' })
-  // фон: дальние дома и деревья за дорогой
-  for (const [n, x, z, a, s = 1] of [['nine', 96, -22, 1.57], ['nine', 100, 14, 1.57], ['nine', 92, 48, 1.4], ['nine', -86, -30, 1.57], ['nine', -84, 16, 1.6], ['nine', -20, -96, 0], ['nine', 16, -100, 0], ['nine', 58, -92, 0.2], ['nine', -62, -84, 0.3], ['nine', 70, 78, 0], ['hrush', -72, 42, 0.02], ['hrush', 74, -52, 1.57], ['nine', -46, 86, 0]]) Z.place(n, x, -0.2, z, a, s)
+  // большая площадка, мелочи и город до горизонта
+  playground(W, { winter })
+  extras(W, { winter })
+  const more = horizon(W, { winter })
   await Promise.resolve()
   // сетка-рабица
   {
@@ -594,14 +615,15 @@ export async function town(W, packs, { winter, q }) {
   // --- деревья
   const T = [
     ['birch', -27.5, -3.5, 1.1], ['birch', -31, -7, 0.95], ['birch', -23.6, -11.5, 1.05], ['birch', -34, -11, 1], ['birch', -38.5, -5, 0.92], ['birch', -22, 1.4, 0.88], ['birch', -39, 0.5, 1.05], ['birch', -25, 8.2, 0.9],
-    ['poplar', -13.6, 9.9, 0.95], ['poplar', -3, 9.9, 1.05], ['poplar', 11.6, 9.8, 1], ['poplar', 27.5, 9.6, 1.06], ['poplar', 32.8, 3, 0.96], ['poplar', 33, -27, 1.05], ['poplar', -39, 10, 0.9],
-    ['linden', 9.8, -5, 1], ['linden', -15.5, -9.5, 1.08], ['linden', 20, 2.6, 0.95], ['linden', 25.5, -5.5, 1.1], ['linden', -5, -17, 1.05], ['linden', 3.6, -20.5, 0.95], ['linden', -12, -21, 1.1], ['linden', 0, -12.8, 0.8],
+    ['poplar', -20.2, 9.7, 0.95], ['poplar', -3, 9.9, 1.05], ['poplar', 11.6, 9.8, 1], ['poplar', 27.5, 9.6, 1.06], ['poplar', 32.8, 3, 0.96], ['poplar', 33, -27, 1.05], ['poplar', -39, 10, 0.9],
+    ['linden', 9.8, -5, 1], ['linden', -19, -9.8, 1.08], ['linden', 20, 2.6, 0.95], ['linden', 25.5, -5.5, 1.1], ['linden', -5, -17, 1.05], ['linden', 3.6, -20.5, 0.95], ['linden', -17.5, -22, 1.1], ['linden', 0, -12.8, 0.8],
     ['poplar', 47.5, 22, 1], ['poplar', 48.5, 33, 1.1], ['poplar', 47, -14, 1.02], ['linden', 47.6, -26, 1.1], ['linden', 9, -44, 1.1], ['birch', 6.4, -52, 1], ['poplar', -47, 24, 1.1], ['poplar', -42, 33, 1.05], ['linden', 52, 44, 1.2], ['linden', -36, 44, 1.2], ['linden', -12, 42, 1.1], ['birch', 3, 41, 1.1], ['poplar', 20, 42, 1], ['poplar', 24, 41.5, 0.95], ['birch', -22, 43, 1.05],
   ]
   const B = []
-  for (const [a, b] of [[-31, -26.5], [-21.5, -10.5], [-5.5, 5.5], [10.5, 21.5], [26.5, 31]]) for (let x = a + 0.7; x < b - 0.4; x += 1.7 + r() * 1.6) B.push(['bush', x, 18.6 + r() * 0.5, 0.65 + r() * 0.4])
-  for (const [x, z] of [[-19, 10], [6.5, 9.8], [22.5, 9.6], [-45.2, 15.5], [31.4, 27], [31, 18.6], [-37, 11], [-20, -13.6], [-9, -13], [7, -30.6], [12.6, -31], [-13.8, -26.4], [-43.8, -32.8]]) B.push(['bush', x, z, 0.8 + r() * 0.6])
-  for (const [k, x, z, s] of T) W.solid(x - 0.2 * s, z - 0.2 * s, x + 0.2 * s, z + 0.2 * s, 0, 4)
+  for (const [a, b] of [[-31, -28.8], [-19.2, -12.8], [-3.2, 3.2], [12.8, 19.2], [28.8, 31]]) for (let x = a + 0.7; x < b - 0.4; x += 1.7 + r() * 1.6) B.push(['bush', x, 18.6 + r() * 0.5, 0.65 + r() * 0.4])
+  for (const [x, z] of [[-17.8, 10], [6.5, 9.8], [-45.2, 15.5], [31.4, 27], [31, 18.6], [-37, 11], [-20, -13.6], [-9, -13], [7, -30.6], [12.6, -31], [-13.8, -26.4], [-43.8, -32.8]]) B.push(['bush', x, z, 0.8 + r() * 0.6])
+  T.push(...more)
+  for (const [k, x, z, s] of T) if (Math.abs(x) < 60 && z > -60 && z < 60) W.solid(x - 0.2 * s, z - 0.2 * s, x + 0.2 * s, z + 0.2 * s, 0, 4)
   Z.group.add(trees([...T, ...B], Z.mat, Z.env, Z.lamps, winter, q.leaves))
   // зарубки на берёзе
   W.birch = [-27.5, -3.5]

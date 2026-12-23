@@ -85,6 +85,8 @@ export function props(W, { winter }) {
   W.item('busstop', 'Расписание', 35.5, 1.7, 20, 0.7)
   W.item('board', 'Объявления', -6.55, 1.5, 19.9, 0.5)
   W.item('garage', 'Гараж', -31, 1.1, -25.6, 0.6)
+  W.item('volga', 'Заглянуть под «Волгу»', -19.4, 0.55, 14.75, 0.95)
+  W.item('pigeons', 'Голуби', 15, 0.2, 11.7, 0.6)
   for (const [x, z, a] of [[-6.4, 9.2, Math.PI], [6.4, 0.4, -Math.PI / 2], [-28.8, -0.8, Math.PI / 2], [-13, 1, Math.PI / 2], [-10.6, 18.5, Math.PI]]) W.item('bench', 'Посидеть', x, gh(x, z) + 0.45, z, 0.6, { seat: [x, gh(x, z), z, a + Math.PI, 0.45] })
   for (const [i, s] of W.swings.entries()) W.item('swing', 'Покачаться', s.x, 0.6, s.z, 0.6, { swing: s })
   if (winter) {
@@ -124,6 +126,12 @@ export async function movers(W, packs, { winter }) {
   cat.position.set(-33.4, 0, -32.6)
   cat.rotation.y = -0.6
   W.catItem = W.item('cat', 'Муська', -33.4, 0.25, -32.6, 0.6)
+  if (W.bag) {
+    const b = await W.zones.flat.solo(packs, 'bag2')
+    b.position.set(-13.75, 3.7, 22.7)
+    b.rotation.y = 0.7
+    W.bag.add(b)
+  }
   // голуби
   const flock = (W.flock = [])
   for (let i = 0; i < (winter ? 5 : 9); i++) {

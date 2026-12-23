@@ -8,6 +8,9 @@ import { town, FL } from './town.js'
 import { flat, stairs } from './flat.js'
 import { shop, school } from './public.js'
 import { props, movers, ICE, FORT, BIRCH } from './props.js'
+import { cellar, kittens, roof, bus } from './places.js'
+import { rides, wraps } from './yard.js'
+import { N } from '../story.js'
 import { Snow } from './snow.js'
 import { Air, Puffs, halos, snowballMesh } from './fx.js'
 import { setClips, person, Actor, hit } from './people.js'
@@ -16,6 +19,8 @@ import { crowd } from './crowd.js'
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z)
 const M = THREE.MathUtils
 export const hours = (t) => +t.slice(0, 2) + +t.slice(3) / 60
+// насколько в квартире включён свет
+const R1 = (G) => +['hero', 'kitchen', 'hall', 'living'].some((k) => G.world.L[k].on)
 export class Game {
   constructor() {
     this.sound = { play() {}, loop() {}, listen() {}, say: async () => {}, zone() {} }
@@ -68,10 +73,15 @@ export class Game {
     shop(W, o)
     school(W, o)
     props(W, o)
-    for (const z of ['stairs', 'flat', 'shop', 'school', 'out']) await W.zones[z].finish(P)
+    cellar(W, o)
+    roof(W, o)
+    if (winter) bus(W, o)
+    else wraps(W)
+    for (const z of ['stairs', 'flat', 'shop', 'school', 'cellar', 'out']) await W.zones[z].finish(P)
     W.zones.out.group.add(W.wins.mesh())
     tick(0.8)
     await movers(W, P, o)
+    if (!winter) await kittens(W, P)
     const O = W.zones.out
     this.air = new Air(O.lamps, winter, R.q.parts, [[-32, 20, 32, 32], [-58, -32, -46, 16], [-38, -52, 10, -40], [43.9, -6, 62, 14], [12, -66, 56, -50]])
     this.puffs = new Puffs()
@@ -150,28 +160,48 @@ export class Game {
       if (on) n.reset()
     }
     const w = s.winter,
-      n = s.stage
+      n = s.stage,
+      is = (...k) => k.some((q) => n === N[q]),
+      put = (id, on, label) => {
+        const i = this.item(id)
+        if (!i) return
+        i.on = !!on
+        if (label) i.label = label
+      }
+    // двор: штаб, клад, ключ, снеговик
     P.lid.visible = P.carve.visible = !w && !s.fort
     P.fort.visible = w || !!s.fort
-    P.mound.visible = !w && n > 6
-    P.hole.visible = w && n >= 16
-    P.ribbon.visible = w && n >= 16 && !!s.shared
-    P.lace.visible = w && n >= 16 && !s.shared
-    P.tin.visible = (w && n === 17 && !s.shared) || false
-    P.tin.position.set(FORT[0] + 0.5, 1.5, FORT[1] + 0.3)
-    P.key.visible = !w && !s.key
+    P.mound.visible = !w && n > N.tree
+    P.hole.visible = w
+    P.ribbon.visible = P.lace.visible = false
+    P.tin.visible = false
+    P.key.visible = !w && !s.keyfound && !s.key
     if (P.snowhead) P.snowhead.visible = !!s.nose
-    this.item('key').on = !w && !s.key && n >= 3
-    this.item('fortsit').on = !!P.fort.visible && !(w && n === 17 && !s.shared) && n !== 4
-    this.item('fort').on = !w ? n < 5 && !s.fort : n === 17 && !s.shared
-    this.item('fort').label = w ? 'Открыть жестянку' : 'Крышка от пианино'
-    this.item('tree').on = w ? n === 16 || n > 16 : true
-    this.item('coat').on = [2, 12].includes(n)
-    this.item('bed').on = n === 8
-    this.item('bag').on = n === 11
-    this.item('desk').on = n === 13
-    this.item('table').on = [7, 10].includes(n)
-    W.cat.visible = W.catItem.on = !w && n > 0 && n < 8 && !s.cat
+    put('key', P.key.visible && n >= N.map)
+    put('fortsit', P.fort.visible)
+    put('fort', !w && !s.fort)
+    put('tree', true)
+    put('coat', is('coat', 'wcoat'))
+    put('bed', is('night'))
+    put('bag', is('bag'))
+    put('desk', is('desk'))
+    put('table', false)
+    put('volga', true)
+    put('kvas', !w)
+    W.bag.visible = w && n <= N.bag
+    // подвал: пробки, свет, котята
+    const cave = !w && n >= N.plugs
+    for (const [k, q] of W.plugs.entries()) q.m.visible = q.it.on = !w && !s.plugs.includes(k)
+    if (W.kittens) W.kittens.visible = cave && !!s.catfound
+    put('kittens', cave && s.catfound)
+    put('panel', !w)
+    put('pipe', !w && n > N.plugs)
+    if (force) for (const l of W.cellarLamps) l.set(n > N.plugs)
+    if (W.wraps) for (const [k, q] of W.wraps.entries()) q.m.visible = q.it.on = !s.wraps.includes(k)
+    // крыша
+    W.roofLight(this.finale)
+    W.cat.visible = W.catItem.on = !w && (s.cat || (n > 0 && n < N.volga))
+    if (s.cat && !this.catGo) W.cat.position.set(-4.9, 0.0, 18.0), (W.cat.rotation.y = -1.2), W.catItem.p.set(-4.9, 0.25, 18.0)
     if (W.volga && (force || !this.moving)) {
       const x = s.pushed ? -25.6 : -19.4
       if (force) (W.volga.position.x = x), (W.volgaBox.x0 = x - 2.1), (W.volgaBox.x1 = x + 2.1)
@@ -179,13 +209,18 @@ export class Game {
     this.bodyFor(s)
     const L = W.L
     if (force) {
-      const eve = !w && n >= 7
-      L.hero.set(w ? n !== 9 || true : n >= 8)
-      L.kitchen.set(w || eve)
-      L.hall.set(w || eve)
-      L.living.set(false)
-      L.bath.set(false)
+      const eve = !w && n >= N.dinner,
+        dark = w && n < N.kasha
+      L.hero.set(eve)
+      L.kitchen.set((w && !dark) || eve)
+      L.hall.set((w && !dark) || eve)
+      for (const k of ['living', 'bath', 'desk', 'floor']) L[k].set(false)
       for (const l of W.stairLamps) l.set(true)
+      // занавески: летом закрыты, пока не проснулся как следует; зимой не задёрнуты до конца
+      W.panes.forEach((p, i) => {
+        p.draw(i ? 0.8 : w ? 0.82 : n > N.window ? 1 : 0.12, true)
+        p.swing(!w && (i === 0 ? n > N.window : i === 1), true)
+      })
       this.rooms(true)
     }
     this.ballItem.on = !w
@@ -198,7 +233,7 @@ export class Game {
   }
   bodyFor(s) {
     // куртку снимают дома и в классе
-    const home = !s.winter || s.stage < 13 || (s.stage > 13 && this.room?.zone === 'flat') || this.room?.name === 'class'
+    const home = !s.winter || s.stage <= N.wcoat || (s.stage > N.desk && this.room?.zone === 'flat') || this.room?.name === 'class'
     if (this.body === (home ? this.suits.home : this.suits.out) && this.player.a === this.body) return
     this.body = home ? this.suits.home : this.suits.out
     this.player.wear(this.body)
@@ -216,7 +251,7 @@ export class Game {
     if (zone === 'out') return this.R.amb
     if (probe) return 1
     const day = 1 - M.smoothstep(this.R.look.lamp, 0, 0.4)
-    if (zone === 'flat' || zone === 'stairs') return this.winter ? 1.25 + day * 2 : zone === 'stairs' ? 1.6 : 1.3 + 4.7 * day
+    if (zone === 'flat' || zone === 'stairs') return this.winter ? (zone === 'flat' ? 0.75 + 0.5 * R1(this) : 1.25) + day * 2 : zone === 'stairs' ? 1.6 : 1.3 + 4.7 * day
     return 1.25
   }
   probe(r, n = 1) {
@@ -244,14 +279,18 @@ export class Game {
       this.lodT = 14
       for (const k in Z) Z[k].lod(p, [0.6, 0.85, 1.1, 1.6, 2.4][this.q])
     }
-    Z.flat.group.visible = d(-16, 20, -9.5, 32) < 34
-    Z.stairs.group.visible = d(-9.6, 20, -6.4, 26) < 24
+    const cave = p.x > 150
+    Z.cellar.group.visible = cave
+    Z.out.group.visible = !cave
+    Z.flat.group.visible = d(-16, 20, -9.5, 32) < 34 && p.y < 12
+    Z.stairs.group.visible = d(-9.6, 20, -6.4, 26) < 24 && p.y < 12
     Z.shop.group.visible = d(44, -6, 62, 14) < 34
     Z.school.group.visible = d(19, -57, 36, -50) < 34
   }
   // --- поверхность под ногами и следы
   surface(p, room) {
-    if (room) return { kitchen: 'tile', bath: 'tile', hall: 'tile', stairs: 'stone', shop: 'tile', schoolhall: 'tile' }[room.name] || 'wood'
+    if (room) return { kitchen: 'tile', bath: 'tile', hall: 'tile', stairs: 'stone', cellar: 'stone', shop: 'tile', schoolhall: 'tile' }[room.name] || 'wood'
+    if (p.y > 10) return 'gravel'
     if (this.winter) return this.iceAt(p.x, p.z) ? 'ice' : 'snow'
     const m = this.world.map
     return m.at('a', 0, p.x, p.z) > 0.5 ? 'asphalt' : m.at('a', 1, p.x, p.z) > 0.45 || m.at('a', 2, p.x, p.z) > 0.4 ? 'gravel' : 'grass'
@@ -263,7 +302,7 @@ export class Game {
     const r = me ? this.room : inside ? { name: 'shop' } : null,
       s = this.surface(p, r)
     this.sound.play('step_' + s, { p: me ? null : p, v: v * (me ? (s === 'snow' || s === 'deep' ? 1.5 : 1.05) : 0.9), r: 0.92 + Math.random() * 0.16 })
-    if (s === 'snow' && this.snow) {
+    if (s === 'snow' && this.snow && p.y < 10) {
       this.snow.boot(p.x, p.z, yaw, left, me ? 0.92 : 1)
       if (v > 0.7 || me) {
         const d = this.snow.depth(p.x, p.z)
@@ -634,7 +673,14 @@ export class Game {
     W.wins.uWin.value = R.look.win
     for (const l of W.street) l.on = R.look.lamp
     for (const l of W.porch) l.on = R.look.lamp
+    if (this.winter) for (const p of W.panes) p.moon.on = R.look.lamp * p.d
+    // темно ли в комнате: тогда глаз не вытягивает её в серый день
+    const L = W.L,
+      z = this.room?.zone,
+      lit = z === 'cellar' ? W.cellarLamps.some((l) => l.on) : z === 'flat' ? ['hero', 'kitchen', 'hall', 'living', 'bath', 'desk', 'floor'].some((k) => L[k].on) || (!this.winter && R.look.lamp < 0.4) : true
+    R.dimT = lit ? 1 : z === 'cellar' ? 0.42 : this.winter ? 0.36 + 0.5 * (1 - R.look.lamp) : 0.5
     this.halo.userData.k.value = R.look.lamp
+    this.halo.visible = R.look.lamp > 0.01
     const a = this.air.u
     a.uPx.value = R.H / 2 / Math.tan((R.camera.fov * Math.PI) / 360)
     a.uAmb.value.copy(R.look.hor).multiplyScalar(this.winter ? 0.8 : 0.25)
@@ -643,6 +689,7 @@ export class Game {
   update(dt, inp = {}) {
     const W = this.world,
       R = this.R
+    this.inp = inp
     this.time = (this.time || 0) + dt
     this.n++
     U.uTime.value = this.time
@@ -662,6 +709,7 @@ export class Game {
     this.body.root.visible = !this.menu
     if (!this.menu) this.player.update(dt, inp)
     this.swings(dt, inp)
+    rides(W, dt, this.time, (n, p, v, r) => this.sfx(n, p, v, r))
     W.update(dt)
     for (const n of this.npcs) {
       n.update(dt, this.n)

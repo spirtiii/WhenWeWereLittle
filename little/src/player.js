@@ -47,6 +47,7 @@ export class Player {
     this.pitch = pitch
     this.camY = null
     this.mode = 'walk'
+    this.roll = 0
   }
   dir(k = 1) {
     return V(-Math.sin(this.yaw) * k, 0, -Math.cos(this.yaw) * k)

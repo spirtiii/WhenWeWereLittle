@@ -96,8 +96,8 @@ export function halos(list, winter) {
       new THREE.ShaderMaterial({
         ...A,
         side: THREE.DoubleSide,
-        vertexShader: 'varying float y,f;void main(){y=-position.y;vec4 w=instanceMatrix*vec4(position,1.);vec3 n=normalize(vec3(normal.x,0.,normal.z)),v=normalize(cameraPosition-w.xyz);f=abs(dot(n,normalize(vec3(v.x,0.,v.z))));gl_Position=projectionMatrix*viewMatrix*w;}',
-        fragmentShader: `uniform float uK;varying float y,f;void main(){gl_FragColor=vec4(vec3(1.,.55,.2)*pow(f,2.2)*pow(1.-y,1.6)*${winter ? '.16' : '.05'}*uK,1.);}`,
+        vertexShader: 'varying float y,f;void main(){y=-position.y;vec4 w=instanceMatrix*vec4(position,1.);vec2 n=normalize(normal.xz),v=cameraPosition.xz-w.xz;f=abs(dot(n,v))/max(length(v),.01);gl_Position=projectionMatrix*viewMatrix*w;}',
+        fragmentShader: `uniform float uK;varying float y,f;void main(){gl_FragColor=vec4(vec3(1.,.55,.2)*pow(clamp(f,0.,1.),2.2)*pow(clamp(1.-y,0.,1.),1.6)*${winter ? '.16' : '.05'}*uK,1.);}`,
       }),
       big.length,
     )

@@ -839,3 +839,20 @@ body:has(#choice:not([hidden])) #target {
   width: 100%;
   margin: 0;
 }
+#score.hot {
+  color: #ffb08a;
+}
+#score svg {
+  width: 1.1em;
+  height: 1.1em;
+  vertical-align: -0.18em;
+  margin-right: 0.4em;
+}
+.film #task,
+.film #pause,
+.film #dot,
+.film #target,
+.film #use,
+.film #mobile {
+  visibility: hidden;
+}
