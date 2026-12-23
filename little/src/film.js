@@ -215,6 +215,7 @@ export class Film {
     this.camera?.(dt)
     this.torch(dt)
     this.yard(dt)
+    this.closers(dt)
     // работа может завести новую работу, поэтому список собирается заново
     const now = this.jobs
     this.jobs = []
@@ -1263,10 +1264,12 @@ export class Film {
   door(o) {
     const D = o.door,
       s = this.s,
-      open = Math.abs(D.t) > 0.1
+      open = Math.abs(D.t) > 0.1,
+      // запреты входной двери действуют только на выход: домой пускают всегда
+      leave = o.id === 'front' && this.G.player.p.x < D.mid.x
     if (!open) {
-      if (o.id === 'front' && s.stage < (s.winter ? N.desk : N.map)) return this.ui.toast(s.winter ? 'Сначала собраться: завтрак, рюкзак, куртка' : 'Сначала позавтракать и обуться')
-      if (o.id === 'front' && s.stage >= N.dinner && !s.winter) return this.ui.toast('Поздно. Мама не выпустит')
+      if (leave && s.stage < (s.winter ? N.desk : N.map)) return this.ui.toast(s.winter ? 'Сначала собраться: завтрак, рюкзак, куртка' : 'Сначала позавтракать и обуться')
+      if (leave && s.stage >= N.dinner && !s.winter) return this.ui.toast('Поздно. Мама не выпустит')
       if (o.id === 'schooldoor' && !s.winter) return this.ui.toast('Каникулы. Дверь закрыта, и это прекрасно')
       if (o.id === 'schooldoor' && s.stage !== N.desk && this.G.zoneOf(this.G.player.p.clone().setY(1.5)) !== 'school') return this.ui.toast('Уроки закончились')
       if (D.locked) return this.ui.toast('Заперто')
@@ -1276,14 +1279,15 @@ export class Film {
     snd.play(o.id === 'entry' ? 'door_steel' : base, { p: D.mid.clone(), v: open ? 0.6 : 0.8, r: open ? 1.1 : 1 })
     if (o.id === 'entry' && !open) snd.play('intercom', { p: D.mid.clone(), v: 0.5 })
     if (o.id === 'front' && !open) snd.play('lock', { p: D.mid.clone(), v: 0.7 })
-    clearTimeout(D.timer)
-    if (['front', 'entry', 'schooldoor'].includes(o.id) || D === this.G.world.shopDoor) {
-      if (!open)
-        D.timer = setTimeout(function shut(G) {
-          if (Math.hypot(G.player.p.x - D.mid.x, G.player.p.z - D.mid.z) < 1.6) return (D.timer = setTimeout(shut, 1200, G))
-          D.t = 0
-          snd.play(base, { p: D.mid.clone(), v: 0.5, r: 1.12 })
-        }, 4200, this.G)
+    D.shut = !open && (['front', 'entry', 'schooldoor'].includes(o.id) || D === this.G.world.shopDoor) ? 4.2 : 0
+  }
+  // тяжёлые двери закрываются сами, когда герой отошёл; время игровое, на паузе стоит
+  closers(dt) {
+    const p = this.G.player.p
+    for (const D of this.G.world.doors) {
+      if (!D.shut || (D.shut -= dt) > 0) continue
+      if (Math.hypot(p.x - D.mid.x, p.z - D.mid.z) < 1.6 && Math.abs(p.y + 1 - D.mid.y) < 2) D.shut = 1.2
+      else (D.shut = 0), (D.t = 0), snd.play(D.sound.replace(/\d+$/, ''), { p: D.mid.clone(), v: 0.5, r: 1.12 })
     }
   }
   label(o) {

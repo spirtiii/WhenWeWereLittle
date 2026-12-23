@@ -127,6 +127,9 @@ const log = await page.evaluate(
       return r
     }
     async function walk(o) {
+      // все двери позади закрыты: каждую герой открывает сам, как игрок
+      for (const d of G.world.doors) if (Math.hypot(d.mid.x - G.player.p.x, d.mid.z - G.player.p.z) > 1.7) d.t = 0
+      step(12)
       const near = (i) => i.p.distanceTo(G.player.p),
         it = () => G.world.items.filter((i) => i.id === o && (!i.npc || !i.npc.hidden) && (i.npc || i.on)).sort((a, b) => near(a) - near(b))[0]
       let target = it()
