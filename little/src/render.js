@@ -90,6 +90,9 @@ export class Renderer {
     this.fs = new THREE.Mesh(new THREE.PlaneGeometry(2, 2))
     this.fs.frustumCulled = false
     this.fsc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
+    // отскок света от пола и стен в комнатах: чтобы потолок не проваливался в темноту
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0xffffff, 0)
+    this.scene.add(this.hemi)
     this.outEnv = null
     this.indoor = 0
     this.look = sample(false, 8.2)
@@ -257,6 +260,10 @@ void main(){vec3 c;
     o.sunC.value.copy(S.uSunC.value)
     o.fogK.value = L.fog
     o.fogH.value = 1
+    const day = 1 - THREE.MathUtils.smoothstep(L.lamp, 0, 0.5)
+    this.hemi.intensity = I * (winter ? 0.05 + 0.2 * day : 0.06 + 0.5 * day)
+    this.hemi.color.setRGB(...(winter ? [0.8, 0.9, 1.1] : [1.05, 0.96, 0.8]))
+    this.hemi.groundColor.setRGB(...(winter ? [0.9, 0.95, 1.1] : [1.3, 1.08, 0.8]))
     this.amb = (winter ? 1.05 : 1.75) * L.amb
     o.exp_.value = THREE.MathUtils.lerp(L.exp * (winter ? 1 : 1.12), this.inExp ?? 1.6, I) * 0.92
     const E = (this.eyeK = winter ? THREE.MathUtils.lerp(0.055 + 0.17 * THREE.MathUtils.smoothstep(L.si, 0.5, 1.6), 0.16, I) : THREE.MathUtils.lerp(0.13 + 0.06 * THREE.MathUtils.smoothstep(L.si, 0.5, 4), 0.17, I))
@@ -291,7 +298,12 @@ void main(){vec3 c;
       k = new THREE.CubeCamera(0.05, 60, c)
     k.position.copy(pos)
     this.scene.add(k)
+    const sm = this.gl.shadowMap
+    k.updateMatrixWorld()
+    sm.needsUpdate = true
+    sm.autoUpdate = false
     k.update(this.gl, this.scene)
+    sm.autoUpdate = true
     this.scene.remove(k)
     const rt = this.pm.fromCubemap(c.texture, prev)
     c.dispose()

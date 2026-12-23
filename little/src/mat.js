@@ -75,7 +75,8 @@ void lamps(vec3 wn,vec3 wv,vec3 dif,float ro,float wrap,inout vec3 D,inout vec3 
 // Подмешивает общий свет в любой стандартный материал three.js
 export function lit(m, lamps, { vert = '', vmain = '', frag = '', color = '', normal = '', rough = '', emissive = '', end = '', wrap = 0, sway = '', uniforms = {}, key = '', snow = true } = {}) {
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, U, lamps.u, uniforms)
+    m.userData.shader = s
+    Object.assign(s.uniforms, U, m.userData.lamps || lamps.u, uniforms)
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime,uWind,uSnow;uniform vec3 uEye;' + vert)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain)

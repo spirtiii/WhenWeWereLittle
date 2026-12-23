@@ -508,9 +508,12 @@ export async function town(W, packs, { winter, q }) {
     ['riva', 3, -31.2, 1.6, 0xa8b8a0],
   ]
   for (const [n, x, z, a, tint] of cars) {
-    Z.place(n, x, 0.01, z, a, 1, { tint })
+    // зимой «Волга» дяди Серёжи подвижная: её толкают
+    const his = winter && x === -19.4
+    if (!his) Z.place(n, x, 0.01, z, a, 1, { tint })
     const s = Math.abs(Math.sin(a)) > 0.5
-    W.solid(x - (s ? 2.1 : 0.85), z - (s ? 0.85 : 2.1), x + (s ? 2.1 : 0.85), z + (s ? 0.85 : 2.1), 0, 1.4, { car: true })
+    const box = W.solid(x - (s ? 2.1 : 0.85), z - (s ? 0.85 : 2.1), x + (s ? 2.1 : 0.85), z + (s ? 0.85 : 2.1), 0, 1.4, { car: true })
+    if (his) W.volgaBox = box
   }
   W.cars = cars
   // --- остановка и дорога
@@ -613,7 +616,8 @@ export async function town(W, packs, { winter, q }) {
   W.solid(-60, 32, -32, 33, 0, 9)
   W.solid(32, 31, 33, 60, 0, 9)
   W.solid(-60, 16.9, -32, 20, 0, 9)
-  W.solid(50, -100, 52, 100, 0, 9)
+  W.solid(50, -100, 52, -6.2, 0, 9)
+  W.solid(50, 14.2, 52, 100, 0, 9)
   W.solid(-60, -96, -58, 60, 0, 9)
   W.solid(35, 40, 52, 41, 0, 9)
   W.solid(-60, -60, 12, -58.5, 0, 9)

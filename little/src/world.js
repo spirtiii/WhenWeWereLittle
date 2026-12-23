@@ -249,15 +249,17 @@ export class World {
   }
   // столкновение цилиндра с миром
   collide(p, r, h) {
+    let hit = null
     for (let k = 0; k < 2; k++)
       for (const s of this.solids) {
-        if (!s.on || p.y + h < s.y0 || p.y + 0.3 > s.y1) continue
+        if (!s.on || p.y + h < s.y0 || p.y + Math.min(0.3, h * 0.5) > s.y1) continue
         const x = THREE.MathUtils.clamp(p.x, s.x0, s.x1),
           z = THREE.MathUtils.clamp(p.z, s.z0, s.z1),
           dx = p.x - x,
           dz = p.z - z,
           d = dx * dx + dz * dz
         if (d >= r * r) continue
+        hit = s
         if (d > 1e-8) {
           const l = Math.sqrt(d)
           p.x = x + (dx / l) * r
@@ -271,6 +273,7 @@ export class World {
           else p.z = s.z1 + r
         }
       }
+    return hit
   }
 }
 // Окна домов: за стеклом видна комната (параллакс), шторы, свет по вечерам

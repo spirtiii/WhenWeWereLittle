@@ -225,13 +225,13 @@ export function school(W, { winter }) {
   Z.place('plant1', 31.4, 1.05, -50.55, 1, 0.8)
   W.seats = []
   for (const x of [28.1, 29.8, 31.5])
-    for (const z of [-55.7, -53.7, -51.7])
+    for (const z of [-55.95, -53.7, -51.55])
       for (const d of [-0.42, 0.42]) {
         Z.place('sdesk1', x, y, z + d, -Math.PI / 2, 0.92)
         W.seats.push([x - 0.12, z + d])
         if ((x * 3 + z + d) % 2 > 0.9) Z.dec.add('note', x + 0.2, y + 0.708, z + d, 0.17, 0.22, -Math.PI / 2 + 0.2, { rx: -Math.PI / 2 })
       }
-  for (const x of [28.1, 29.8, 31.5]) for (const z of [-55.7, -53.7, -51.7]) W.solid(x - 0.35, z - 0.85, x + 0.45, z + 0.85, 0, 1)
+  for (const x of [28.1, 29.8, 31.5]) for (const z of [-55.95, -53.7, -51.55]) W.solid(x - 0.3, z - 0.72, x + 0.38, z + 0.72, 0, 1)
   Z.dec.add('mapw', 31.5, y + 1.85, -56.97, 2.2, 1.4, 0)
   Z.dec.add('notice', 28.6, y + 1.7, -56.97, 0.8, 1.02, 0)
   // вестибюль: гардероб, скамейка, стенд

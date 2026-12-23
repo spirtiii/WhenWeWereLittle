@@ -35,47 +35,15 @@ canvas {
   height: 100%;
   display: block;
 }
-#cover {
+#menu {
   background:
-    linear-gradient(90deg, rgba(8, 19, 19, 0.78), rgba(12, 21, 21, 0.46) 28%, transparent 57%),
-    linear-gradient(0deg, #1014168a, transparent 23%),
-    var(--bg) 57% center/cover;
+    linear-gradient(90deg, rgba(20, 13, 6, 0.72), rgba(20, 13, 6, 0.34) 30%, transparent 58%),
+    linear-gradient(0deg, #1410088a, transparent 23%);
 }
-#dust {
-  overflow: hidden;
-  pointer-events: none;
-}
-#dust i {
-  border-radius: 100%;
-  background: #ffe5a0;
-  box-shadow: 0 0 7px 1px #ffc166a8;
-  position: absolute;
-  animation: fly linear infinite;
-}
-@keyframes fly {
-  0%,
-  100% {
-    opacity: 0;
-  }
-  40% {
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate(6vw, -18vh);
-  }
-}
-.winter #dust i {
-  background: white;
-  box-shadow: none;
-  animation-name: snow;
-}
-@keyframes snow {
-  0% {
-    transform: translateY(-110vh);
-  }
-  100% {
-    transform: translateX(10vw);
-  }
+.winter #menu {
+  background:
+    linear-gradient(90deg, rgba(6, 13, 26, 0.76), rgba(6, 13, 26, 0.36) 30%, transparent 58%),
+    linear-gradient(0deg, #060d1a8a, transparent 23%);
 }
 main {
   padding-left: 7.6vw;
@@ -333,30 +301,14 @@ select {
   padding: 0.3em;
   border-radius: 0.3em;
 }
-#modal.talk {
-  place-items: end center;
-  background: linear-gradient(transparent 25%, #101418be);
-  backdrop-filter: none;
-}
-.talk section {
-  width: min(94vw, 40em);
-  padding: 1.15em 1.65em;
-}
-.talk h2 {
-  font-size: 2em;
-}
-.talk p {
-  margin: 0.4em 0 1em;
-}
-#film,
 #hud,
 #notice,
+#sub,
+#splat,
+#bars,
+#end,
 #fade {
   pointer-events: none;
-}
-#film {
-  background: radial-gradient(ellipse, #ffdd8208 25%, #31191233);
-  box-shadow: inset 0 0 12vw #0004;
 }
 #hud {
   filter: drop-shadow(0 1px 3px #0009);
@@ -488,7 +440,6 @@ kbd {
 #stick,
 #pad {
   position: absolute;
-  bottom: 7%;
   font-size: calc(var(--size) * 0.38);
 }
 #stick {
@@ -515,12 +466,6 @@ kbd {
 @media (max-aspect-ratio: 1/1) {
   :root {
     --s: 1.63vw;
-  }
-  #cover {
-    background:
-      linear-gradient(90deg, #091618bf, transparent),
-      linear-gradient(0deg, #10141699, transparent 65%),
-      var(--bg) 62% center/cover;
   }
   #logo .plane {
     right: -15%;
@@ -551,5 +496,332 @@ kbd {
   }
   #notice {
     top: 26%;
+  }
+}
+
+/* загрузка */
+#load {
+  z-index: 9;
+  background: radial-gradient(circle at 50% 40%, #6b4a1f, #1b120a 75%);
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 1.2em;
+  transition: opacity 1.2s;
+  font: 700 clamp(30px, 6vw, 84px) / 0.9 var(--hand);
+  color: #fff0c8;
+  text-align: center;
+}
+#load.off {
+  opacity: 0;
+  pointer-events: none;
+}
+#load small {
+  font: 400 clamp(13px, 1.1vw, 18px) golos-text;
+  opacity: 0.7;
+}
+#bar {
+  width: min(46vw, 20rem);
+  height: 3px;
+  border-radius: 3px;
+  background: #fff2;
+  overflow: hidden;
+}
+#bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: var(--sun);
+  transition: width 0.5s;
+}
+/* субтитры и ответы */
+#sub {
+  top: auto;
+  bottom: 8.5vh;
+  display: grid;
+  justify-items: center;
+  opacity: 0;
+  transition: opacity 0.25s;
+  text-align: center;
+  padding: 0 8vw;
+  text-shadow:
+    0 1px 3px #000,
+    0 0 14px #000a;
+  font-size: 1.12em;
+  z-index: 2;
+}
+#sub.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+#sub b {
+  color: var(--sun);
+  font: 700 1.35em/1 var(--hand);
+}
+.winter #sub b {
+  color: #9fd0ff;
+}
+#sub span {
+  max-width: 42em;
+  background: #0b0d10a6;
+  border-radius: 0.5em;
+  padding: 0.35em 0.9em 0.45em;
+  margin-top: 0.2em;
+}
+#sub.nar span {
+  font: 600 1.5em/1.18 var(--hand);
+  background: none;
+  color: #fff3d2;
+}
+#sub.far {
+  font-size: 1em;
+}
+#choice {
+  position: absolute;
+  inset: auto auto 7vh 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 36em);
+  display: grid;
+  gap: 0.4em;
+  z-index: 3;
+}
+#choice button {
+  background: #12181bd9;
+  border: 1px solid #fff2;
+  border-radius: 0.6em;
+  padding: 0.7em 1em;
+  animation: appear 0.25s backwards;
+}
+#choice button:nth-child(2) {
+  animation-delay: 0.06s;
+}
+#choice button:nth-child(3) {
+  animation-delay: 0.12s;
+}
+#choice button.sel {
+  background: #ffca66;
+  color: #1c1a14;
+  border-color: #fff8;
+}
+.winter #choice button.sel {
+  background: #a9d3ff;
+}
+#choice button.sel kbd {
+  background: #1c1a14;
+  color: #fff;
+}
+.winter {
+  --sun: #a9d3ff;
+}
+.winter .lead {
+  color: #0d1c30;
+}
+.winter .lead:before {
+  background: linear-gradient(100deg, #cfe6ff, #97c6f5);
+}
+/* кино */
+#bars:before,
+#bars:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  background: #000;
+  transition: height 1.6s;
+}
+#bars:before {
+  top: 0;
+}
+#bars:after {
+  bottom: 0;
+}
+.film #bars:before,
+.film #bars:after {
+  height: 10vh;
+}
+#end {
+  display: grid;
+  place-content: center;
+  font: 700 clamp(44px, 9vw, 150px) / 1 var(--hand);
+  color: #fff4d8;
+  text-shadow: 0 4px 40px #000a;
+  opacity: 0;
+  transition: opacity 2.4s;
+}
+#end.on {
+  opacity: 1;
+}
+#splat {
+  opacity: 0;
+  background:
+    radial-gradient(circle at 46% 52%, #f4f8ffee 0 9%, transparent 24%),
+    radial-gradient(circle at 57% 41%, #f4f8ffdd 0 5%, transparent 15%),
+    radial-gradient(circle at 38% 66%, #f4f8ffcc 0 3%, transparent 11%);
+}
+#splat.on {
+  animation: splat 2.6s;
+}
+@keyframes splat {
+  0%,
+  25% {
+    opacity: 1;
+  }
+}
+#power {
+  position: absolute;
+  inset: auto auto 26% 50%;
+  width: 14em;
+  height: 0.7em;
+  margin-left: -7em;
+  border: 1px solid #fffa;
+  border-radius: 1em;
+  background: #0007;
+  overflow: hidden;
+}
+#power i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #ffe39a, #ff8a3c);
+}
+#score {
+  position: absolute;
+  inset: 3.5vh auto auto 50%;
+  transform: translateX(-50%);
+  background: #121a20b8;
+  border-radius: 0.6em;
+  padding: 0.5em 1.1em;
+}
+#score b {
+  font-size: 1.4em;
+  color: var(--sun);
+}
+/* панели */
+#modal {
+  z-index: 5;
+}
+#modal.side {
+  place-items: center start;
+  padding-left: 7vw;
+  background: linear-gradient(90deg, #0a0c10b0, transparent 75%);
+  backdrop-filter: none;
+}
+#modal.crt {
+  background: #050806d8;
+}
+.tube {
+  width: min(88vw, 112vh);
+  aspect-ratio: 4/3;
+  max-height: 86vh;
+  border-radius: 5%/6%;
+  padding: 2.2%;
+  background: linear-gradient(#cfc7b2, #9c947f);
+  box-shadow: 0 2vh 9vh #000;
+  position: relative;
+}
+.tube canvas {
+  position: static;
+  image-rendering: pixelated;
+  border-radius: 4%/5%;
+  touch-action: none;
+}
+.tube:after {
+  content: '';
+  position: absolute;
+  inset: 2.2%;
+  border-radius: 4%/5%;
+  pointer-events: none;
+  background: repeating-linear-gradient(#0000 0 2px, #0003 2px 4px);
+  box-shadow: inset 0 0 6vh #000a;
+}
+section button.bind {
+  justify-content: space-between;
+}
+.photos {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6em;
+}
+.photos button {
+  display: block;
+  background: #f6efdf;
+  color: #2b2720;
+  padding: 0.4em 0.4em 0.3em;
+  border-radius: 0.15em;
+  margin: 0;
+  box-shadow: 0 0.2em 0.7em #0006;
+}
+.photos button:nth-child(odd) {
+  transform: rotate(-1deg);
+}
+.photos i {
+  display: block;
+  aspect-ratio: 1.6;
+  background: linear-gradient(140deg, #ffd98c, #8a6a3c) center/cover;
+}
+.winter .photos i {
+  background-image: linear-gradient(140deg, #cfe2ff, #45628c);
+}
+.photos em {
+  font: 700 1.2em/1.1 var(--hand);
+  display: block;
+  padding: 0.3em 0.1em 0;
+}
+section img {
+  width: 100%;
+  border: 0.5em solid #f6efdf;
+  border-bottom-width: 1.6em;
+}
+.credits {
+  font-size: 0.8em;
+  max-height: 58vh;
+  overflow: auto;
+}
+.credits,
+.credits * {
+  user-select: text;
+}
+.credits a {
+  color: var(--sun);
+}
+.credits pre {
+  white-space: pre-wrap;
+  font-size: 0.75em;
+  opacity: 0.6;
+}
+#task {
+  transition: opacity 1.2s;
+}
+#pad,
+#stick {
+  bottom: var(--lift, 7%);
+}
+.touch #sub {
+  bottom: 5vh;
+  padding: 0 24vw;
+}
+.touch #choice {
+  bottom: 5vh;
+}
+@media (max-aspect-ratio: 1/1) {
+  .touch #sub {
+    bottom: 32vh;
+    padding: 0 5vw;
+  }
+  .touch #choice {
+    bottom: 30vh;
+  }
+  #modal.side {
+    place-items: center;
+    padding: 3vh 4vw;
+  }
+}
+@media (max-height: 550px) {
+  #sub {
+    font-size: 14px;
+  }
+  #choice button {
+    padding: 0.4em 0.8em;
+    font-size: 14px;
   }
 }

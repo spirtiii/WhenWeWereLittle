@@ -11,7 +11,30 @@ export function setClips(p) {
     nb = h.bones.length
   CL = { bones: h.bones, par: h.par, hip: h.hip, fps: h.fps, c: {} }
   for (const c of h.clips) CL.c[c.n] = { ...c, dur: (c.N - 1) / h.fps, q: new Int16Array(buf, c.o, c.N * nb * 4), p: new Float32Array(buf, c.o + c.N * nb * 8, c.N * 3) }
+  const id = (n) => CL.bones.indexOf(n)
+  hit.kick = peak('kick', ['thigh_r', 'calf_r', 'thigh_l', 'calf_l'].map(id))
+  hit.throw = peak('throw', ['upperarm_r', 'lowerarm_r', 'upperarm_l', 'lowerarm_l'].map(id))
 }
+// момент самого быстрого движения (удар по мячу, бросок)
+function peak(n, bones) {
+  const c = CL.c[n],
+    nb = CL.bones.length
+  let best = 0,
+    at = 0
+  for (let i = 3; i < c.N - 3; i++) {
+    let v = 0
+    for (const b of bones) {
+      const a = ((i - 2) * nb + b) * 4,
+        d = ((i + 2) * nb + b) * 4
+      let q = 0
+      for (let k = 0; k < 4; k++) q += (c.q[a + k] / 32767) * (c.q[d + k] / 32767)
+      v += Math.acos(Math.min(1, Math.abs(q)))
+    }
+    if (v > best) (best = v), (at = i)
+  }
+  return at / CL.fps
+}
+export const hit = {}
 export const clip = (n) => CL.c[n]
 export function person(p, name) {
   return (cast[name] ??= (async () => {
@@ -67,11 +90,12 @@ export function person(p, name) {
 }
 export function skin(map, lamps, env, uniforms) {
   const m = new THREE.MeshStandardMaterial({ map, envMap: env, alphaTest: 0.42, side: THREE.DoubleSide, metalness: 0, roughness: 0.8 })
+  m.userData.u = uniforms
   return lit(m, lamps, {
     key: 'person',
     wrap: 0.3,
-    vert: 'attribute vec4 cm;varying vec4 vC;uniform float uHide;',
-    vmain: 'vC=cm;',
+    vert: 'attribute vec4 cm;varying vec4 vC;uniform float uHide,uHideY;',
+    vmain: 'vC=cm;if(uHide>0.){float hw=0.;for(int i=0;i<4;i++)if(abs(skinIndex[i]-uHide)<.5)hw+=skinWeight[i];if(hw>.35)transformed=vec3(0.,uHideY,-.02);}',
     frag: 'varying vec4 vC;uniform vec3 uShift;uniform float uFrost;',
     uniforms,
     color: `float kd=floor(vC.x*3.+.5);if(kd>.5&&kd<1.5){diffuseColor.rgb*=1.1;}else diffuseColor.a=1.;
@@ -101,11 +125,12 @@ export class Actor {
       if (p >= 0) this.bones[p].add(b)
     })
     const inv = this.bones.map((_, i) => new THREE.Matrix4().makeTranslation(-h.b[i * 3], -h.b[i * 3 + 1], -h.b[i * 3 + 2]))
-    this.mat = skin(src.map, lamps, env, { uShift: { value: new THREE.Vector3(...shift) }, uFrost: { value: winter ? 0.8 : 0 }, uHide: { value: 0 } })
+    this.mat = skin(src.map, lamps, env, { uShift: { value: new THREE.Vector3(...shift) }, uFrost: { value: winter ? 0.8 : 0 }, uHide: { value: 0 }, uHideY: { value: 0 } })
     const m = (this.mesh = new THREE.SkinnedMesh(src.g, this.mat))
     m.add(this.bones[0])
     m.bind(new THREE.Skeleton(this.bones, inv), new THREE.Matrix4())
     m.castShadow = m.receiveShadow = true
+    m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h.h / 2, 0), h.h * 0.95)
     this.root = new THREE.Group()
     this.root.add(m)
     this.root.scale.setScalar(scale)
@@ -245,5 +270,59 @@ export class Actor {
       mi[m.indexOf('sad')] += (Math.max(0, -this.mood) - mi[m.indexOf('sad')]) * Math.min(1, dt * 3)
       mi[m.indexOf('browUp')] += (this.mouth * 0.35 - mi[m.indexOf('browUp')]) * Math.min(1, dt * 5)
     }
+  }
+}
+
+// Двухзвенная обратная кинематика (нога или рука тянется к точке мира)
+const A = new THREE.Vector3(),
+  B = new THREE.Vector3(),
+  C = new THREE.Vector3(),
+  AB = new THREE.Vector3(),
+  AC = new THREE.Vector3(),
+  AT = new THREE.Vector3(),
+  CB = new THREE.Vector3(),
+  ax0 = new THREE.Vector3(),
+  ax1 = new THREE.Vector3(),
+  qa = new THREE.Quaternion(),
+  qb = new THREE.Quaternion(),
+  qc = new THREE.Quaternion(),
+  q0 = new THREE.Quaternion(),
+  q1 = new THREE.Quaternion(),
+  q2 = new THREE.Quaternion()
+const ang = (u, v) => Math.acos(THREE.MathUtils.clamp(u.dot(v), -1, 1))
+export function reach(a, b, c, T, pole, w = 1, keep = true) {
+  a.getWorldPosition(A)
+  b.getWorldPosition(B)
+  c.getWorldPosition(C)
+  if (keep) c.getWorldQuaternion(qc)
+  const t = w < 1 ? AT.copy(C).lerp(T, w).clone() : T,
+    lab = A.distanceTo(B),
+    lcb = B.distanceTo(C),
+    lat = THREE.MathUtils.clamp(A.distanceTo(t), 0.06, (lab + lcb) * 0.998)
+  AC.copy(C).sub(A).normalize()
+  AB.copy(B).sub(A).normalize()
+  CB.copy(C).sub(B).normalize()
+  const a0 = ang(AC, AB),
+    b0 = ang(AB.clone().negate(), CB),
+    a1 = Math.acos(THREE.MathUtils.clamp((lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat), -1, 1)),
+    b1 = Math.acos(THREE.MathUtils.clamp((lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb), -1, 1))
+  ax0.crossVectors(AC, a0 > 0.03 ? AB : pole).normalize()
+  AT.copy(t).sub(A).normalize()
+  const c0 = ang(AC, AT)
+  ax1.crossVectors(AC, AT)
+  if (ax1.lengthSq() < 1e-9) ax1.set(1, 0, 0)
+  ax1.normalize()
+  a.getWorldQuaternion(qa).invert()
+  b.getWorldQuaternion(qb).invert()
+  q0.setFromAxisAngle(ax0.clone().applyQuaternion(qa), a1 - a0)
+  q2.setFromAxisAngle(ax1.applyQuaternion(qa), c0)
+  q1.setFromAxisAngle(ax0.applyQuaternion(qb), b1 - b0)
+  a.quaternion.multiply(q2).multiply(q0)
+  b.quaternion.multiply(q1)
+  a.updateWorldMatrix(false, true)
+  if (keep) {
+    b.getWorldQuaternion(qb).invert()
+    c.quaternion.copy(qb.multiply(qc))
+    c.updateWorldMatrix(false, true)
   }
 }
