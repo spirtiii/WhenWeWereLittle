@@ -81,7 +81,23 @@ export class Zone {
           }
       }),
     )
-    this.geo = this.dec = this.chunks = null
+    this.geo = new Geo()
+    this.dec = new Decals()
+    this.chunks = []
+    this.inst = {}
+  }
+  more(packs) {
+    return this.finish(packs)
+  }
+  // смена отражённого света комнаты
+  setEnv(t) {
+    this.env = t
+    this.group.traverse((o) => {
+      if (o.material?.isMeshStandardMaterial) {
+        if (!!o.material.envMap !== !!t) o.material.needsUpdate = true
+        o.material.envMap = t
+      }
+    })
   }
   // одиночная модель, которой можно двигать
   async solo(packs, name, tint) {
@@ -296,14 +312,14 @@ export class Windows {
       key: 'glass',
       snow: false,
       uniforms: { uWin: this.uWin },
-      vert: 'attribute vec3 sd;varying vec3 vS;varying vec2 vQ;varying vec3 vWn;',
+      vert: 'attribute vec3 sd;flat varying vec3 vS;varying vec2 vQ;varying vec3 vWn;',
       vmain: 'vS=sd;vQ=uv;vWn=normal;',
-      frag: `varying vec3 vS;varying vec2 vQ;varying vec3 vWn;uniform float uWin;float h1(float n){return fract(sin(n*127.1+3.7)*43758.5453);}`,
+      frag: `flat varying vec3 vS;varying vec2 vQ;varying vec3 vWn;uniform float uWin;float h1(float n){return fract(sin(n*127.1+3.7)*43758.5453);}`,
       emissive: `{float s=vS.x;vec3 n=normalize(vWn),t=vec3(n.z,0.,-n.x),V=normalize(vW-cameraPosition);vec3 rd=vec3(dot(V,t),V.y,-dot(V,n));vec2 p=vQ*vS.yz;
 vec3 lo=vec3(-.75,-.85,0.),hi=vec3(vS.y+.75,1.75,3.4+h1(s*3.)*1.2);vec3 ro=vec3(p,.02),iv=1./(rd+vec3(1e-5));vec3 tm=max((lo-ro)*iv,(hi-ro)*iv);float d=min(tm.x,min(tm.y,tm.z));vec3 q=ro+rd*d;
 vec3 wc=.35+.4*cos(6.28*(h1(s)+vec3(0.,.12,.3)));wc=mix(vec3(.62,.5,.36),wc,.35);vec3 c;
 if(d==tm.y)c=rd.y>0.?vec3(.75):vec3(.26,.16,.09);else if(d==tm.z){c=wc*(.85+.15*step(.5,fract(q.x*4.)));vec2 r=abs(q.xy-vec2(vS.y*.5,.75));if(h1(s*7.)>.5&&r.x<.8&&r.y<.55)c=mix(vec3(.38,.07,.06),vec3(.6,.45,.28),step(.72,max(r.x/.8,r.y/.55))*step(max(r.x/.8,r.y/.55),.86));if(q.y<.1&&h1(s*9.)>.4)c=vec3(.2,.11,.07);}else c=wc*.8;
-float lt=step(h1(s*1.7),uWin),tv=lt*step(.88,h1(s*5.1));vec3 L=mix(vec3(1.,.66,.32),vec3(1.,.86,.62),h1(s*2.3));if(h1(s*11.)>.85)L=vec3(.8,.92,1.);
+float lt=step(h1(s*1.7),uWin),tv=lt*step(.88,h1(s*5.1));vec3 L=mix(vec3(1.,.50,.17),vec3(1.,.74,.40),h1(s*2.3));if(h1(s*11.)>.85)L=vec3(.8,.92,1.);
 vec3 lp=vec3(vS.y*.5,1.6,1.8);float g=1.3/(1.+dot(q-lp,q-lp)*.8);vec3 e=c*L*lt*g*2.4;if(tv>0.)e=c*vec3(.3,.5,1.)*(.7+.3*sin(uTime*7.+s)*sin(uTime*3.1))*1.1;e+=c*(1.-lt)*.05*(1.-uWin);e+=lt*L*4.*smoothstep(.16,.1,length((ro+rd*((lp.z-ro.z)/max(rd.z,.01)))-lp))*(1.-tv);
 float cu=h1(s*13.),fx=abs(vQ.x-.5)*2.;float fold=.8+.2*sin(p.x*46.+sin(p.x*13.)*2.);float side=smoothstep(.62-.25*cu,.66-.25*cu,fx+sin(p.y*2.)*.03);float tul=(1.-side)*.42*step(.3,h1(s*17.));vec3 cc=mix(vec3(.82,.76,.62),.5+.35*cos(6.28*(h1(s*19.)+vec3(0.,.1,.25))),step(.45,cu)*.6);
 vec3 back=cc*fold*(L*lt*.55+vec3(.05)*(1.-uWin));e=mix(e,back,side);e=mix(e,vec3(.9,.86,.78)*fold*(L*lt*.5+vec3(.07)*(1.-uWin)),tul);

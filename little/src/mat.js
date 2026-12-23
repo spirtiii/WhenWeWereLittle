@@ -25,6 +25,7 @@ export class Lamps {
       uLc: { value: v(() => new THREE.Vector4()) },
       uLa: { value: v(() => new THREE.Vector3(-1e4, -1e4, -1e4)) },
       uLb: { value: v(() => new THREE.Vector3(1e4, 1e4, 1e4)) },
+      uAmb: { value: 1 },
     }
     this.list = []
   }
@@ -63,7 +64,7 @@ uniform sampler2D uNoise;uniform float uTime,uSnow,uCloud,uWind,uDetail;uniform 
 float ns(vec2 p){return texture2D(uNoise,p).r;}
 `
 const LIGHT = /* glsl */ `
-uniform vec4 uLp[${NL}];uniform vec4 uLc[${NL}];uniform vec3 uLa[${NL}];uniform vec3 uLb[${NL}];
+uniform vec4 uLp[${NL}];uniform vec4 uLc[${NL}];uniform vec3 uLa[${NL}];uniform vec3 uLb[${NL}];uniform float uAmb;
 void lamps(vec3 wn,vec3 wv,vec3 dif,float ro,float wrap,inout vec3 D,inout vec3 S){
  for(int i=0;i<${NL};i++){vec4 c=uLc[i];if(c.r+c.g+c.b<=0.)continue;vec3 L=uLp[i].xyz-vW;float r=uLp[i].w,d2=dot(L,L);if(d2>r*r)continue;
   vec3 q=step(uLa[i],vW)*step(vW,uLb[i]);if(q.x*q.y*q.z<.5)continue;
@@ -76,7 +77,7 @@ export function lit(m, lamps, { vert = '', vmain = '', frag = '', color = '', no
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, U, lamps.u, uniforms)
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime,uWind;uniform vec3 uEye;' + vert)
+      .replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform float uTime,uWind,uSnow;uniform vec3 uEye;' + vert)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + vmain)
       .replace(
         '#include <project_vertex>',
@@ -114,7 +115,7 @@ vec4 worldPosition=wpos;
       .replace(
         '#include <lights_fragment_end>',
         `#include <lights_fragment_end>
-{vec3 wn=inverseTransformDirection(normal,viewMatrix),wv=normalize(cameraPosition-vW);lamps(wn,wv,material.diffuseColor*RECIPROCAL_PI*3.,material.roughness,${wrap.toFixed(2)},reflectedLight.directDiffuse,reflectedLight.directSpecular);}
+{vec3 wn=inverseTransformDirection(normal,viewMatrix),wv=normalize(cameraPosition-vW);lamps(wn,wv,material.diffuseColor*RECIPROCAL_PI*3.,material.roughness,${wrap.toFixed(2)},reflectedLight.directDiffuse,reflectedLight.directSpecular);reflectedLight.indirectDiffuse*=uAmb;}
 ${end}`,
       )
   }

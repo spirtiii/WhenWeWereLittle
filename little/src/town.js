@@ -117,7 +117,7 @@ export function house(W, o) {
       g.box(c + 0.38, 1.05, -0.05, c + 0.42, 1.3, 0.02, ['metal', 0xb8b0a0, { gloss: 0.6 }])
     }
     const lp = V3(c, 2.38, -0.75).applyMatrix4(g.m)
-    W.porch.push(Z.lamps.add(lp.x, lp.y, lp.z, 0xffb060, 2.4, { range: 7 }))
+    W.porch.push(Z.lamps.add(lp.x, lp.y, lp.z, 0xffb050, 5, { range: 8 }))
     g.box(c - 0.1, 2.4, -0.85, c + 0.1, 2.5, -0.65, ['plaster', 0xfff0d0, { k: 1 }])
     for (const s of [-1, 1]) {
       const b = V3(c + s * 2.6, 0, -1.5).applyMatrix4(g.m)
@@ -263,6 +263,7 @@ export async function town(W, packs, { winter, q }) {
   G.rect('a', 2, -4.2, 1.6, 1.2, 6.2, 0.3)
   G.rect('a', 1, 8, -28, 30, -14.5, 0.3, 1)
   G.rect('a', 1, -40, -29.6, -14, -25, 0.8, 1)
+  for (const [a, b, c, d] of [[-32, 20.1, 32, 32], [43.6, -6, 62, 14], [12, -66, 56, -50], [-58, -32, -46, 16], [-38, -52, 10, -40.1]]) G.rect('a', 0, a, b, c, d, 0)
   const P = [
     [[-8, 12], [-7, 7], [-4, 3]],
     [[-10, 0], [-18, -4], [-28, -9], [-40, -14]],
@@ -287,7 +288,8 @@ export async function town(W, packs, { winter, q }) {
   G.rect('b', 1, 12, -52, 40, -46, 0.4, 0.7)
   G.rect('b', 1, 43.4, -7, 47, 15, 0.3, 0.8)
   G.rect('b', 1, -42, -33, 36, -30, 0.5, 0.75)
-  for (const c of [-24, -8, 8, 24]) G.rect('b', 1, c - 1.3, 16, c + 1.3, 20, 0.3, 0.9)
+  for (const c of [-24, -8, 8, 24]) G.rect('b', 1, c - 1.3, 16, c + 1.3, 20, 0.3, 0.9), G.rect('b', 2, c - 1.3, 18.3, c + 1.3, 20, 0.05)
+  for (const [a, b, c, d] of [[-32, 20.1, 32, 32], [43.6, -6, 62, 14], [12, -66, 56, -50]]) G.rect('b', 2, a, b, c, d, 0)
   map.done()
   Z.group.add((W.groundMesh = ground(map, Z.lamps, Z.env)))
   // --- бордюры, палисадники
@@ -464,7 +466,7 @@ export async function town(W, packs, { winter, q }) {
     g.box(-0.1, -0.03, -0.24, 0.1, 0, 0.24, ['plaster', 0xffe6b0, { k: 1 }])
     g.pop()
     W.solid(x - 0.13, z - 0.13, x + 0.13, z + 0.13, 0, 5)
-    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, 0xff9a3c, 34, { range: 19, cone: 0.18 })
+    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, 0xffb24a, winter ? 95 : 55, { range: 21, cone: 0.12 })
     W.street.push(l)
   }
   lamp(-17, 10.9, 0)
@@ -591,7 +593,7 @@ export async function town(W, packs, { winter, q }) {
     ['birch', -27.5, -3.5, 1.1], ['birch', -31, -7, 0.95], ['birch', -23.6, -11.5, 1.05], ['birch', -34, -11, 1], ['birch', -38.5, -5, 0.92], ['birch', -22, 1.4, 0.88], ['birch', -39, 0.5, 1.05], ['birch', -25, 8.2, 0.9],
     ['poplar', -13.6, 9.9, 0.95], ['poplar', -3, 9.9, 1.05], ['poplar', 11.6, 9.8, 1], ['poplar', 27.5, 9.6, 1.06], ['poplar', 32.8, 3, 0.96], ['poplar', 33, -27, 1.05], ['poplar', -39, 10, 0.9],
     ['linden', 9.8, -5, 1], ['linden', -15.5, -9.5, 1.08], ['linden', 20, 2.6, 0.95], ['linden', 25.5, -5.5, 1.1], ['linden', -5, -17, 1.05], ['linden', 3.6, -20.5, 0.95], ['linden', -12, -21, 1.1], ['linden', 0, -12.8, 0.8],
-    ['poplar', 47.5, 22, 1], ['poplar', 48.5, 33, 1.1], ['poplar', 47, -14, 1.02], ['linden', 47.6, -26, 1.1], ['linden', 9, -44, 1.1], ['birch', 7.4, -50, 1], ['linden', 33.6, -58, 1], ['poplar', -47, 24, 1.1], ['poplar', -42, 33, 1.05], ['linden', 52, 44, 1.2], ['linden', -36, 44, 1.2], ['linden', -12, 42, 1.1], ['birch', 3, 41, 1.1], ['poplar', 20, 42, 1], ['birch', 47, -62, 1.1], ['poplar', 24, 41.5, 0.95], ['birch', -22, 43, 1.05],
+    ['poplar', 47.5, 22, 1], ['poplar', 48.5, 33, 1.1], ['poplar', 47, -14, 1.02], ['linden', 47.6, -26, 1.1], ['linden', 9, -44, 1.1], ['birch', 6.4, -52, 1], ['poplar', -47, 24, 1.1], ['poplar', -42, 33, 1.05], ['linden', 52, 44, 1.2], ['linden', -36, 44, 1.2], ['linden', -12, 42, 1.1], ['birch', 3, 41, 1.1], ['poplar', 20, 42, 1], ['poplar', 24, 41.5, 0.95], ['birch', -22, 43, 1.05],
   ]
   const B = []
   for (const [a, b] of [[-31, -26.5], [-21.5, -10.5], [-5.5, 5.5], [10.5, 21.5], [26.5, 31]]) for (let x = a + 0.7; x < b - 0.4; x += 1.7 + r() * 1.6) B.push(['bush', x, 18.6 + r() * 0.5, 0.65 + r() * 0.4])
@@ -607,7 +609,6 @@ export async function town(W, packs, { winter, q }) {
     if (m) Z.group.add(m)
   }
   await Z.finish(packs)
-  Z.group.add(wins.mesh())
   // границы района
   W.solid(-60, 32, -32, 33, 0, 9)
   W.solid(32, 31, 33, 60, 0, 9)

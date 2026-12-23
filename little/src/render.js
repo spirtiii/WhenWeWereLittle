@@ -135,6 +135,8 @@ export class Renderer {
     this.bl = []
     for (let i = 0, a = W / 2, b = H / 2; i < q.bloom; i++, a /= 2, b /= 2) this.bl.push([rt(a, b), rt(a, b)])
     this.ray = [rt(W / 4, H / 4), rt(W / 4, H / 4)]
+    this.lum ??= new THREE.WebGLRenderTarget(1, 1, { type: half, depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+    this.lumNew = true
     this.rts = [this.main, ...this.ao, ...this.bl.flat(), ...this.ray]
     this.camera.aspect = w / h
     this.camera.updateProjectionMatrix()
@@ -161,6 +163,8 @@ gl_FragColor=vec4(vec3(clamp(1.-o*R*1.7/float(N)*2.,0.,1.)),1.);}`,
       `uniform sampler2D t;uniform vec2 px;uniform float th;vec3 s(float x,float y){return min(texture2D(t,v+vec2(x,y)*px).rgb,vec3(40.));}void main(){vec3 c=s(0.,0.)*.25+(s(-1.,-1.)+s(1.,-1.)+s(-1.,1.)+s(1.,1.))*.125+(s(-2.,0.)+s(2.,0.)+s(0.,2.)+s(0.,-2.))*.0625;if(th>0.){float l=max(c.r,max(c.g,c.b));c*=smoothstep(th*.6,th*2.2,l);}gl_FragColor=vec4(c,1.);}`,
       { t: u(null), px: u(new THREE.Vector2()), th: u(0) },
     )
+    // глаз привыкает к свету: средняя яркость кадра копится в одном пикселе
+    this.mLum = pass(`uniform sampler2D t;uniform float k;void main(){float s=0.,w=0.;for(int y=0;y<9;y++)for(int x=0;x<13;x++){vec2 q=(vec2(x,y)+.5)/vec2(13.,9.);float c=1.-.6*length(q-.5);vec3 a=min(texture2D(t,q).rgb,vec3(6.));s+=log(max(dot(a,vec3(.3,.59,.11)),.0015))*c;w+=c;}gl_FragColor=vec4(vec3(s/w),k);}`, { t: u(null), k: u(1) }, {}, { transparent: true })
     this.mUp = pass(
       `uniform sampler2D t,b;uniform vec2 px;void main(){vec3 c=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)c+=texture2D(t,v+vec2(x,y)*px).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(texture2D(b,v).rgb+c/16.*.85,1.);}`,
       { t: u(null), b: u(null), px: u(new THREE.Vector2()) },
@@ -169,7 +173,7 @@ gl_FragColor=vec4(vec3(clamp(1.-o*R*1.7/float(N)*2.,0.,1.)),1.);}`,
     this.mRay = pass(`uniform sampler2D t;uniform vec2 sp;uniform float len;void main(){vec2 d=(sp-v)*len/24.;vec3 c=vec3(0.);float w=1.,s=0.;vec2 q=v+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=0;i<24;i++){c+=texture2D(t,clamp(q,0.,1.)).rgb*w;s+=w;w*=.95;q+=d;}gl_FragColor=vec4(c/s,1.);}`, { t: u(null), sp: u(new THREE.Vector2()), len: u(0.8) })
     this.mOut = pass(
       POS +
-        `uniform sampler2D t,tA,tB,tR,uNoise;uniform vec2 px;uniform mat4 cw;uniform vec3 fogC,sunC,sunD,tint,shT,hiT;uniform float fogK,fogH,exp_,bl,ray,sat,vig,grain,time,aoK,cold,fade,blur,inside;
+        `uniform sampler2D t,tA,tB,tR,tL,uNoise;uniform vec2 eye;uniform vec2 px;uniform mat4 cw;uniform vec3 fogC,sunC,sunD,tint,shT,hiT;uniform float fogK,fogH,exp_,bl,ray,sat,vig,grain,time,aoK,cold,fade,blur,inside;
 vec3 aces(vec3 x){x=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*x;vec3 a=x*(x+.0245786)-.000090537,b=x*(.983729*x+.4329510)+.238081;x=a/b;return clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*x,0.,1.);}
 void main(){vec3 c;
 #ifdef FXAA
@@ -182,17 +186,17 @@ void main(){vec3 c;
  c*=mix(1.,texture2D(tA,v).r,aoK*(1.-smoothstep(20.,60.,D)));
  if(z<.99999&&fogK>0.){float hy=cw[3].y+wd.y*D;float f=1.-exp(-D*fogK*(1.-exp(-(max(hy,0.)+8.)*.09))*fogH);float s=pow(max(dot(wd,sunD),0.),5.);vec3 fc=fogC+sunC*s*.35;c=mix(c,fc,clamp(f,0.,.93));}
  vec3 B=texture2D(tB,v).rgb;c+=B*bl;c+=texture2D(tR,v).rgb*ray;
- c*=exp_*tint;
+ float av=exp(texture2D(tL,vec2(.5)).r)*exp_;c*=exp_*tint*clamp(pow(eye.x/max(av,.001),eye.y),.45,7.);
  float r=length((v-.5)*vec2(1.05,.95));c*=1.-vig*smoothstep(.28,.86,r);
  c=aces(c);float l=dot(c,vec3(.2126,.7152,.0722));
- float wm=clamp((c.r-c.b)*3.,0.,1.)*cold;vec3 g=mix(vec3(l),c,sat);
- g=mix(g,g*mix(shT,hiT,smoothstep(.04,.75,l)),1.-wm*.85);g+=shT*.012*(1.-smoothstep(0.,.35,l));
+ float wm=clamp((c.r-c.b*.92)*6.,0.,1.)*cold;vec3 g=mix(vec3(l),c,sat);
+ g=mix(g,g*mix(shT,hiT,smoothstep(.04,.75,l)),1.-wm*.85);g+=shT*.014*(1.-smoothstep(0.,.35,l));
  g=mix(g,vec3(dot(g,vec3(.33))),fade*.35);
  vec3 o=mix(g*12.92,1.055*pow(max(g,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,g));
  float gr=texture2D(uNoise,gl_FragCoord.xy/256.+fract(time*vec2(7.13,3.77))).g-.5;o+=gr*grain*(1.-l*.6);
  gl_FragColor=vec4(o,1.);}`,
       {
-        t: u(null), tA: u(this.ao[1].texture), tB: u(this.bl[0][1].texture), tR: u(this.ray[1].texture), uNoise: U.uNoise, tD: D, ip: IP, px: PX, cw: u(new THREE.Matrix4()),
+        t: u(null), tA: u(this.ao[1].texture), tB: u(this.bl[0][1].texture), tR: u(this.ray[1].texture), tL: u(this.lum.texture), eye: u(new THREE.Vector2(0.2, 0)), uNoise: U.uNoise, tD: D, ip: IP, px: PX, cw: u(new THREE.Matrix4()),
         fogC: u(C(0)), sunC: u(C(0)), sunD: U.uSunDir, tint: u(C(0xffffff)), shT: u(C(0xffffff)), hiT: u(C(0xffffff)), fogK: u(0), fogH: u(1), exp_: u(1), bl: u(0.09), ray: u(0), sat: u(1), vig: u(0.38), grain: u(0.035), time: U.uTime, aoK: u(q.ao ? 1 : 0), cold: u(0), fade: u(0), blur: u(0), inside: u(0),
       },
       q.msaa ? {} : { FXAA: 1 },
@@ -253,9 +257,12 @@ void main(){vec3 c;
     o.sunC.value.copy(S.uSunC.value)
     o.fogK.value = L.fog
     o.fogH.value = 1
-    o.exp_.value = THREE.MathUtils.lerp(L.exp, this.inExp ?? 1.6, I) * 0.92
+    this.amb = (winter ? 1.05 : 1.75) * L.amb
+    o.exp_.value = THREE.MathUtils.lerp(L.exp * (winter ? 1 : 1.12), this.inExp ?? 1.6, I) * 0.92
+    const E = (this.eyeK = winter ? THREE.MathUtils.lerp(0.055 + 0.17 * THREE.MathUtils.smoothstep(L.si, 0.5, 1.6), 0.16, I) : THREE.MathUtils.lerp(0.13 + 0.06 * THREE.MathUtils.smoothstep(L.si, 0.5, 4), 0.17, I))
+    o.eye.value.set(E, THREE.MathUtils.lerp(0.4, 0.8, I))
     o.tint.value.setRGB(...(w ? [0.93, 0.985, 1.09] : [1.07, 1.0, 0.86]))
-    o.shT.value.setRGB(...(w ? [0.8, 0.95, 1.24] : [1.06, 0.98, 0.84]))
+    o.shT.value.setRGB(...(w ? [0.8, 0.96, 1.2] : [1.1, 1.02, 0.86]))
     o.hiT.value.setRGB(...(w ? [0.95, 1.0, 1.06] : [1.05, 1.0, 0.86]))
     o.sat.value = w ? 0.95 : 1.02
     o.cold.value = w
@@ -346,6 +353,13 @@ void main(){vec3 c;
     }
     o.t.value = this.main.texture
     o.cw.value.copy(cam.matrixWorld)
+    this.mLum.uniforms.t.value = this.main.texture
+    this.mLum.uniforms.k.value = this.lumNew || !dt ? 1 : 1 - Math.exp(-dt * 1.7)
+    this.lumNew = false
+    const ac = g.autoClear
+    g.autoClear = false
+    this.draw(this.mLum, this.lum)
+    g.autoClear = ac
     this.draw(this.mOut, null)
     // адаптивное разрешение: если кадры стабильно медленные — чуть меньше пикселей
     if (this.adaptive !== false && dt) {
