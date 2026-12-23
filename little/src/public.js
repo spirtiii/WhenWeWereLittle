@@ -1,7 +1,7 @@
 // «Пятёрочка» и школа: залы внутри своих зданий
 import * as THREE from 'three'
 import { room, innerWindow, lampAt } from './flat.js'
-import { mulberry } from './mat.js'
+import { mulberry, lit } from './mat.js'
 const WH = ['plaster', 0xe9e4d6, { k: 0.95 }],
   METAL = ['metal', 0xd8d6ce, { k: 0.95, gloss: 0.25 }],
   RED = ['plaster', 0xc22a22, { k: 1, gloss: 0.3 }]
@@ -14,6 +14,38 @@ const tube = (W, z, x, y, zz, l, ax, power, box) => {
   m.position.set(x, y - 0.065, zz)
   Z.group.add(m)
   if (power) Z.lamps.add(x, y - 0.25, zz, 0xe6f0ff, power, { range: 11, box })
+}
+// табличка с надписью: рисуется на холсте, свет на неё падает как на обычную вещь
+const sign = (Z, w, h, x, y, z, ry, bg, lines, { two } = {}) => {
+  const c = document.createElement('canvas'),
+    q = c.getContext('2d')
+  c.width = 512
+  c.height = Math.round((512 * h) / w)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.anisotropy = 4
+  const draw = () => {
+    q.fillStyle = bg
+    q.fillRect(0, 0, c.width, c.height)
+    q.textAlign = 'center'
+    q.textBaseline = 'middle'
+    for (const [str, yy, size, color, a = 0] of lines) {
+      q.save()
+      q.translate(256, yy * c.height)
+      q.rotate(a)
+      q.fillStyle = color
+      q.font = `800 ${size}px golos-text, sans-serif`
+      q.fillText(str, 0, 0, 480)
+      q.restore()
+    }
+    t.needsUpdate = true
+  }
+  draw()
+  document.fonts?.load('800 40px golos-text', 'Ж').then(draw, () => {})
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), lit(new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, envMap: Z.env, side: two ? THREE.DoubleSide : THREE.FrontSide }), Z.lamps, { key: 'sign', snow: false }))
+  m.position.set(x, y, z)
+  m.rotation.y = ry
+  Z.group.add(m)
 }
 export function shop(W, { winter }) {
   const Z = W.zones.shop,
@@ -48,7 +80,9 @@ export function shop(W, { winter }) {
       O.group.add(m)
       O.geo.box(43.98, c, (a + b) / 2 - 0.03, 44.12, d, (a + b) / 2 + 0.03, METAL)
     }
-  room(W, 'shop', 'shop', [x0, z0, x1, z1], y, h, { floor: ['tile', 0xcfc8b8, { k: 0.75, gloss: 0.12 }], probe: [51, y + 1.6, 4] })
+  room(W, 'shop', 'shop', [x0, z0, x1, z1], y, h, { floor: ['tile', 0xcfc8b8, { k: 0.75, gloss: 0.12 }], probe: [51, y + 1.6, 4], ceil: ['plaster', 0xf6f6f0, { k: 1 }] })
+  for (let x = 45.4; x < 61.6; x += 1.2) g.box(x - 0.012, y + h - 0.012, z0, x + 0.012, y + h + 0.01, z1, METAL)
+  for (let z = -4.6; z < 13.6; z += 1.2) g.box(x0, y + h - 0.012, z - 0.012, x1, y + h + 0.01, z + 0.012, METAL)
   const box = [44, -1, -6, 62, 5, 14]
   W.solid(61.8, -6, 62.2, 14, 0, 4)
   W.solid(44, -6.2, 62, -5.85, 0, 4)
@@ -58,7 +92,7 @@ export function shop(W, { winter }) {
   g.box(x0, y, z1 - 0.02, x1, y + h, z1 + 0.05, WH)
   for (const [a, b, c, d] of [[x0, z0, x1, z0 + 0.03], [x0, z1 - 0.03, x1, z1], [x1 - 0.03, z0, x1, z1]]) g.box(a, y + 2.45, b, c, y + 2.75, d, RED)
   let k = 0
-  for (const x of [47, 51.2, 55.4, 59.4]) for (const z of [-3, 2, 7, 11.4]) tube(W, 'shop', x, y + h - 0.02, z, 2.4, 'z', k++ % 2 === (x > 50 && x < 58 ? 0 : 1) ? 9 : 0, box)
+  for (const x of [47, 51.2, 55.4, 59.4]) for (const z of [-3, 2, 7, 11.4]) tube(W, 'shop', x, y + h - 0.02, z, 2.4, 'z', k++ % 2 === (x > 50 && x < 58 ? 0 : 1) ? 15 : 0, box)
   // стеллажи
   const T = ['p_kefir', 'p_juice', 'p_tarh', 'p_chips', 'p_tea', 'p_buck', 'p_pasta', 'p_sugar', 'p_sguh', 'p_sprat', 'p_cook', 'p_choc', 'p_soap']
   const dims = { p_kefir: [0.075, 0.2, 0.075], p_juice: [0.085, 0.21, 0.06], p_tarh: [0.07, 0.24, 0.07], p_chips: [0.18, 0.25, 0.07], p_tea: [0.12, 0.08, 0.07], p_buck: [0.11, 0.18, 0.06], p_pasta: [0.12, 0.22, 0.06], p_sugar: [0.1, 0.16, 0.08], p_sguh: [0.075, 0.09, 0.075], p_sprat: [0.13, 0.04, 0.09], p_cook: [0.2, 0.07, 0.07], p_choc: [0.09, 0.17, 0.02], p_soap: [0.1, 0.06, 0.05], p_milk: [0.075, 0.24, 0.075], p_bread: [0.24, 0.13, 0.12] }
@@ -118,8 +152,7 @@ export function shop(W, { winter }) {
         const X = -0.38 + a * 0.095 + (b % 2) * 0.04,
           Q = -0.35 + b * 0.098,
           yy = 0.1 + r() * 0.05
-        g.cyl(X, yy, Q, 0.028, 0.043, 0.035, ['plaster', c, { k: 0.95, gloss: 0.35 }], { seg: 7, caps: false })
-        g.cyl(X, yy + 0.035, Q, 0.043, 0.02, 0.04, ['plaster', c, { k: 0.95, gloss: 0.35 }], { seg: 7 })
+        g.ball(X, yy + 0.036, Q, 0.043, ['plaster', c, { k: 0.95, gloss: 0.4 }], { seg: 10, rows: 6, lump: 0.08 })
       }
     g.pop()
     g.box(54.95, y, z - 0.4, 55.85, y + 0.5, z + 0.4, ['planks', 0x8a6a48, { k: 0.8 }])
@@ -135,7 +168,27 @@ export function shop(W, { winter }) {
     Z.place('cash1', 47.6, y, z, Math.PI / 2, 1)
     W.solid(46.95, z - 1, 48.25, z + 1, 0, 1)
   }
-  g.box(46.9, y + 1.9, 6.1, 46.95, y + 2.25, 6.55, ['plaster', 0xc22a22, { k: 1 }])
+  for (const [z, n] of [[6.2, 1], [9.6, 2]]) {
+    g.box(47.55, y + 2.1, z - 0.32, 47.65, y + 2.5, z + 0.32, RED)
+    for (const s of [-1, 1]) {
+      g.box(47.59, y + 2.5, z + s * 0.25 - 0.006, 47.61, y + h, z + s * 0.25 + 0.006, METAL)
+      sign(Z, 0.62, 0.38, 47.6 + s * 0.055, y + 2.3, z, (s * Math.PI) / 2, '#c22a22', [['КАССА', 0.27, 104, '#fff'], [String(n), 0.68, 190, '#ffe14a']])
+    }
+  }
+  // над рядами висят указатели отделов
+  for (const [x, a, b] of [[49.6, 'Чай · кофе', 'Печенье'], [52.6, 'Крупы', 'Соки · воды'], [55.6, 'Консервы', 'Для дома']])
+    for (const s of [-1, 1]) {
+      sign(Z, 1.5, 0.34, x, y + 2.45, 2.7 + (s < 0 ? -0.012 : 0), s < 0 ? Math.PI : 0, '#f7f3e6', [[a + '   ' + b, 0.52, 46, '#b3231c']])
+      g.box(x + s * 0.6 - 0.005, y + 2.62, 2.69, x + s * 0.6 + 0.005, y + h, 2.7, METAL)
+    }
+  sign(Z, 2.2, 0.36, x1 - 0.05, y + 2.6, 4.2, -Math.PI / 2, '#c22a22', [['Свежий хлеб', 0.53, 62, '#fff6da']])
+  sign(Z, 2.6, 0.2, x1 - 0.86, y + 2.1, -2.4, -Math.PI / 2, '#c22a22', [['Молоко и кефир', 0.55, 34, '#fff']])
+  sign(Z, 2.4, 0.42, 55.4, y + 2.3, 9.6, -Math.PI / 2, '#3f8a3a', [['Овощи · фрукты', 0.53, 60, '#fffbe6']], { two: true })
+  // плакаты на стенах
+  sign(Z, 1.1, 1.5, 47.4, y + 1.45, z0 + 0.04, 0, '#ffd83a', [['АКЦИЯ', 0.14, 120, '#c22a22'], ['Сгущёнка', 0.38, 78, '#2a1a12'], ['29', 0.62, 300, '#c22a22'], ['рублей', 0.87, 64, '#2a1a12']])
+  sign(Z, 1.1, 1.5, 59.6, y + 1.45, z0 + 0.04, 0, '#ffd83a', [['К ЧАЮ', 0.14, 120, '#c22a22'], ['Печенье', 0.38, 84, '#2a1a12'], ['17', 0.62, 300, '#c22a22'], ['рублей', 0.87, 64, '#2a1a12']])
+  sign(Z, 1.6, 1.1, 47.6, y + 1.5, z1 - 0.04, Math.PI, winter ? '#1f4f8f' : '#f0a02a', winter ? [['С НОВЫМ', 0.24, 88, '#fff'], ['ГОДОМ!', 0.5, 118, '#ffe14a'], ['подарки уже в продаже', 0.8, 38, '#dfeaff']] : [['ЛЕТО!', 0.3, 150, '#fff'], ['мороженое и квас', 0.62, 50, '#5a2410'], ['всегда холодные', 0.8, 44, '#5a2410']])
+  sign(Z, 1.5, 0.4, 51.3, y + 1.9, z1 - 0.04, Math.PI, '#dff0fb', [['Мороженое', 0.54, 76, '#1f5fa8']])
   W.item('bread', 'Хлеб · 22 руб', x1 - 0.5, y + 1.0, 4.2, 0.9, { good: 1 })
   W.item('milk', 'Молоко · 39 руб', x1 - 0.8, y + 1.0, -3.6, 1, { good: 1 })
   W.item('apple', 'Яблоки · 32 руб', 55.4, y + 0.8, 8.2, 0.7, { good: 1 })
