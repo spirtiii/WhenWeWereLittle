@@ -12,7 +12,7 @@ const FSQ = 'varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(pos
 const pass = (frag, uniforms, defines = {}, o = {}) => new THREE.ShaderMaterial({ vertexShader: FSQ, fragmentShader: 'varying vec2 v;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, ...o })
 const u = (value) => ({ value })
 const SKY = /* glsl */ `
-varying vec3 d;uniform vec3 uZen,uHor,uSunC,uCloudA,uCloudB,uGround;uniform vec3 uSunDir;uniform float uTime,uCover,uStars,uDisc;uniform sampler2D uNoise;
+varying vec3 d;uniform vec3 uZen,uHor,uSunC,uCloudA,uCloudB,uGround;uniform vec3 uSunDir;uniform float uTime,uCover,uStars,uDisc,uGain;uniform sampler2D uNoise;
 float n(vec2 p){return texture2D(uNoise,p).r;}
 float fbm(vec2 p){return n(p)*.5+n(p*2.13+.37)*.26+n(p*4.7+.11)*.15+n(p*11.3+.71)*.09;}
 vec3 sky(vec3 r){
@@ -23,16 +23,16 @@ vec3 sky(vec3 r){
   vec3 cl=mix(uCloudB,uCloudA,l)+uSunC*pow(s,9.)*(1.-e)*.9;c=mix(c,cl,e*smoothstep(.015,.16,r.y));}
  c+=uSunC*uDisc*smoothstep(.99955,.9998,s)*30.;
  if(r.y<0.)c=mix(c,uGround,smoothstep(0.,-.12,r.y));return c;}
-void main(){gl_FragColor=vec4(sky(normalize(d)),1.);}`
+void main(){gl_FragColor=vec4(sky(normalize(d))*uGain,1.);}`
 // Ключевые кадры света по часам. Лето — тёплый жёлтый, зима — синяя
 const C = (h) => new THREE.Color(h)
 const K = (h, az, el, sun, si, zen, hor, amb, exp, fog, fogC, cover, lamp, win, stars, cA, cB) => ({ h, az, el, sun: C(sun), si, zen: C(zen), hor: C(hor), amb, exp, fog, fogC: C(fogC), cover, lamp, win, stars, cA: C(cA), cB: C(cB) })
 const DAY = {
   s: [
     K(5, -75, 4, 0xffa860, 1.5, 0x5f86b8, 0xffcf96, 0.8, 1, 0.006, 0xffd9a8, 0.42, 0, 0.1, 0, 0xffe2b8, 0xc09a86),
-    K(8.2, -58, 25, 0xffcb80, 5.8, 0x6b99be, 0xffdf9c, 1, 0.94, 0.0044, 0xffdb98, 0.44, 0, 0, 0, 0xfff0cc, 0xccb48e),
-    K(11.3, -28, 40, 0xffd792, 6, 0x6397c0, 0xf8dda2, 1, 0.88, 0.0032, 0xffe2a8, 0.48, 0, 0, 0, 0xfff4d8, 0xcdbd9c),
-    K(14.5, 28, 38, 0xffd084, 6, 0x6795ba, 0xfbd894, 1, 0.88, 0.0034, 0xffdb96, 0.46, 0, 0, 0, 0xfff0cc, 0xcbb690),
+    K(8.2, -58, 25, 0xffcb80, 5.8, 0x74a8cc, 0xffe2a0, 1, 0.94, 0.0044, 0xffdb98, 0.44, 0, 0, 0, 0xfff0cc, 0xccb48e),
+    K(11.3, -28, 40, 0xffd792, 6, 0x6fa6cc, 0xffe2a4, 1, 0.88, 0.0032, 0xffe2a8, 0.48, 0, 0, 0, 0xfff4d8, 0xcdbd9c),
+    K(14.5, 28, 38, 0xffd084, 6, 0x74a4c6, 0xffde98, 1, 0.88, 0.0034, 0xffdb96, 0.46, 0, 0, 0, 0xfff0cc, 0xcbb690),
     K(17.8, 58, 19, 0xffb352, 6.4, 0x7c93a6, 0xffcf78, 0.98, 1, 0.0052, 0xffc870, 0.46, 0, 0.06, 0, 0xffe0a0, 0xc4986c),
     K(19.7, 68, 11.5, 0xffa040, 5.8, 0x76849c, 0xffbe62, 0.92, 1.08, 0.006, 0xffb65c, 0.48, 0.15, 0.3, 0, 0xffcf8a, 0xb0806a),
     K(20.5, 75, 5.5, 0xff8c38, 3.8, 0x5e7096, 0xffae5e, 0.84, 1.15, 0.007, 0xffa658, 0.48, 0.55, 0.45, 0, 0xffbe80, 0x9a6f6c),
@@ -77,7 +77,7 @@ export class Renderer {
     this.scene.add(this.sun, this.sun.target)
     this.spot = new THREE.SpotLight(0xffa040, 0, 16, 1.05, 0.6, 1.4)
     this.scene.add(this.spot, this.spot.target)
-    this.skyU = { uZen: u(C(0)), uHor: u(C(0)), uSunC: u(C(0)), uCloudA: u(C(0)), uCloudB: u(C(0)), uGround: u(C(0x6a5a3c)), uSunDir: U.uSunDir, uTime: U.uTime, uCover: u(0.4), uStars: u(0), uDisc: u(1), uNoise: U.uNoise }
+    this.skyU = { uZen: u(C(0)), uHor: u(C(0)), uSunC: u(C(0)), uCloudA: u(C(0)), uCloudB: u(C(0)), uGround: u(C(0x6a5a3c)), uSunDir: U.uSunDir, uTime: U.uTime, uCover: u(0.4), uStars: u(0), uDisc: u(1), uGain: u(1), uNoise: U.uNoise }
     const sky = (this.sky = new THREE.Mesh(
       new THREE.SphereGeometry(1, 32, 16),
       new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, depthTest: false, uniforms: this.skyU, vertexShader: 'varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position=p.xyww;}', fragmentShader: SKY }),
@@ -225,6 +225,7 @@ void main(){vec3 c;
     S.uCloudB.value.copy(L.cB)
     S.uCover.value = L.cover
     S.uStars.value = L.stars
+    S.uGain.value = winter ? 1 : 1 + 0.55 * THREE.MathUtils.smoothstep(L.si, 1, 4)
     S.uDisc.value = winter ? 0.05 : L.stars > 0.5 ? 0.02 : 1
     S.uGround.value.copy(winter ? C(0xa9b9d6) : C(0x7d6a42)).multiplyScalar(0.3 + 0.5 * Math.min(1, L.si / 4)).lerp(L.hor, 0.25)
     this.sun.color.copy(L.sun)
@@ -284,10 +285,13 @@ void main(){vec3 c;
       this.cube = new THREE.WebGLCubeRenderTarget(s, { type: THREE.HalfFloatType, generateMipmaps: false })
       this.cam6 = new THREE.CubeCamera(0.1, 10, this.cube)
     }
-    const d = this.skyU.uDisc.value
+    const d = this.skyU.uDisc.value,
+      gain = this.skyU.uGain.value
+    this.skyU.uGain.value = 1
     this.skyU.uDisc.value = 0
     this.cam6.update(this.gl, this.envScene)
     this.skyU.uDisc.value = d
+    this.skyU.uGain.value = gain
     const old = this.outRT
     this.outRT = this.pm.fromCubemap(this.cube.texture, this.outRT)
     if (old && old !== this.outRT) old.dispose()

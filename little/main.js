@@ -142,7 +142,7 @@ const ui = {
     await new Promise((ok) => setTimeout(ok, t * 400))
     await this.fade(false, '', 0.45)
   },
-  build: (w) => season(w),
+  build: (w) => season(w).then(() => void snd.warm(w)),
   resume: () => resume(),
   film: (on) => document.body.classList.toggle('film', on),
   title(t) {
@@ -524,6 +524,8 @@ async function start(data) {
   clock.paused = false
   const s = structuredClone(data.s)
   await season(s.winter)
+  snd.warm(s.winter)
+  await Promise.race([snd.ready, new Promise((r) => setTimeout(r, 8000))])
   await film.begin(s, data.pos)
   snd.music('')
   ui.task()

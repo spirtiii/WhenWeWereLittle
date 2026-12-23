@@ -13,9 +13,10 @@ export function context() {
   }
   X = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })
   const lim = X.createDynamicsCompressor()
-  lim.threshold.value = -9
-  lim.ratio.value = 5
-  lim.attack.value = 0.004
+  lim.threshold.value = -12
+  lim.knee.value = 8
+  lim.ratio.value = 8
+  lim.attack.value = 0.002
   out = X.createGain()
   out.connect(lim).connect(X.destination)
   const bus = () => {
@@ -73,17 +74,23 @@ export function volume() {
   mus.gain.setTargetAtTime(vol.music * 1.1, X.currentTime, 0.1)
   voi.gain.setTargetAtTime(vol.voice, X.currentTime, 0.05)
 }
-export async function loadAudio(tick = () => {}) {
-  for (const n of ['sfx', 'amb', 'voice', 'music']) {
+export async function loadAudio() {
+  let ok
+  // голоса нужны уже в первой сцене, музыка и атмосфера могут догнать
+  S.ready = new Promise((r) => (ok = r))
+  for (const n of ['sfx', 'voice', 'amb', 'music']) {
     try {
       PK[n] = await pack(n)
     } catch (e) {
       console.warn(e)
     }
-    tick()
+    if (n === 'sfx') {
+      S.groups = {}
+      for (const k in PK.sfx?.head || {}) (S.groups[k.replace(/\.\d+$/, '')] ??= []).push(k)
+      if (S.season !== undefined) S.warm(S.season)
+    }
+    if (n === 'voice') ok()
   }
-  S.groups = {}
-  for (const k in PK.sfx?.head || {}) (S.groups[k.replace(/\.\d+$/, '')] ??= []).push(k)
 }
 function sample(p, n) {
   return (buf[p + n] ??= (async () => {
@@ -233,7 +240,7 @@ export const S = {
       an = X.createAnalyser(),
       d = new Float32Array(512)
     s.buffer = b
-    g.gain.value = v * (at ? 1.7 : 1)
+    g.gain.value = v * (at ? 1.15 : 0.85)
     an.fftSize = 512
     let o = s.connect(g)
     o.connect(an)
@@ -292,6 +299,13 @@ export const S = {
   async preload(ids) {
     for (const i of ids) await sample('voice', i)
   },
+  // шаги, мяч и двери должны звучать с первого раза, поэтому распакованы заранее
+  async warm(winter) {
+    S.season = winter
+    if (!X) return
+    const L = winter ? ['step_snow', 'step_ice', 'snowhit'] : ['step_grass', 'step_gravel', 'step_asphalt', 'kick']
+    await Promise.all([...L, 'step_wood', 'step_tile', 'step_stone', 'door_wood', 'door_steel', 'switch'].flatMap((n) => (S.groups[n] || []).map((i) => sample('sfx', i))))
+  },
   tone(f, t = 0.08, v = 0.1, type = 'square') {
     if (!X) return
     const o = X.createOscillator(),
@@ -325,7 +339,7 @@ export function ambience(G, dt) {
     S.loop('crickets', open * eve * 1.1, o)
     S.loop('nightcity', open * eve * 0.7, o)
   } else {
-    S.loop('winter', open * (0.75 + 0.35 * Math.sin((G.time || 0) * 0.12)), o)
+    S.loop('winter', open * (0.5 + 0.25 * Math.sin((G.time || 0) * 0.12)), o)
     S.loop('nightcity', open * 0.35, o)
     S.loop('blizzard', open * (G.storm || 0), o)
   }

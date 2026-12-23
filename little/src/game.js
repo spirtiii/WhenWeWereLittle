@@ -240,6 +240,10 @@ export class Game {
   show(p) {
     const Z = this.world.zones,
       d = (x0, z0, x1, z1) => Math.hypot(Math.max(x0 - p.x, 0, p.x - x1), Math.max(z0 - p.z, 0, p.z - z1))
+    if ((this.lodT = (this.lodT ?? 0) - 1) < 0) {
+      this.lodT = 14
+      for (const k in Z) Z[k].lod(p, [0.6, 0.85, 1.1, 1.6, 2.4][this.q])
+    }
     Z.flat.group.visible = d(-16, 20, -9.5, 32) < 34
     Z.stairs.group.visible = d(-9.6, 20, -6.4, 26) < 24
     Z.shop.group.visible = d(44, -6, 62, 14) < 34
@@ -258,7 +262,7 @@ export class Game {
   step(p, yaw, left, v, me, inside) {
     const r = me ? this.room : inside ? { name: 'shop' } : null,
       s = this.surface(p, r)
-    this.sound.play('step_' + s, { p: me ? null : p, v: v * (me ? 0.75 : 0.9), r: 0.92 + Math.random() * 0.16 })
+    this.sound.play('step_' + s, { p: me ? null : p, v: v * (me ? (s === 'snow' || s === 'deep' ? 1.5 : 1.05) : 0.9), r: 0.92 + Math.random() * 0.16 })
     if (s === 'snow' && this.snow) {
       this.snow.boot(p.x, p.z, yaw, left, me ? 0.92 : 1)
       if (v > 0.7 || me) {

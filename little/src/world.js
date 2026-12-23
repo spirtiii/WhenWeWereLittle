@@ -3,6 +3,42 @@ import * as THREE from 'three'
 import { Geo, Decals } from './kit.js'
 import { Lamps, worldMaterial, lit, U, DECOR, EXTRA } from './mat.js'
 import { model } from './assets.js'
+// Грубая копия модели для дальнего плана: вершины слипаются по сетке, выродившиеся треугольники выпадают
+function coarse(M, part, cell) {
+  const P = M.g.attributes.position,
+    N = M.g.attributes.normal,
+    I = M.g.index,
+    first = new Map(),
+    out = [],
+    seen = new Set()
+  const id = (v) => {
+    const nx = N ? N.getX(v) : 0,
+      ny = N ? N.getY(v) : 1,
+      nz = N ? N.getZ(v) : 0,
+      ax = Math.abs(nx),
+      ay = Math.abs(ny),
+      az = Math.abs(nz),
+      f = ax > ay && ax > az ? (nx > 0 ? 0 : 1) : ay > az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5,
+      k = Math.round(P.getX(v) / cell) + ',' + Math.round(P.getY(v) / cell) + ',' + Math.round(P.getZ(v) / cell) + ',' + f
+    if (!first.has(k)) first.set(k, v)
+    return first.get(k)
+  }
+  const at = (v) => Math.round(P.getX(v) / cell) + ',' + Math.round(P.getY(v) / cell) + ',' + Math.round(P.getZ(v) / cell)
+  for (let i = part.s; i < part.s + part.c; i += 3) {
+    const a = id(I.getX(i)),
+      b = id(I.getX(i + 1)),
+      c = id(I.getX(i + 2)),
+      p = at(a),
+      q = at(b),
+      r = at(c)
+    if (p === q || q === r || p === r) continue
+    const k = [p, q, r].sort().join('|')
+    if (seen.has(k)) continue
+    seen.add(k)
+    out.push(a, b, c)
+  }
+  return out
+}
 export class Zone {
   constructor(W, name, env, out) {
     this.W = W
@@ -13,6 +49,7 @@ export class Zone {
     this.dec = new Decals()
     this.chunks = []
     this.inst = {}
+    this.lods = []
     this.env = env
     this.mat = worldMaterial(this.lamps, env, out)
     this.dmat = lit(new THREE.MeshStandardMaterial({ map: DECOR.map, envMap: env, alphaTest: 0.35, roughness: 0.6, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }), this.lamps, { key: 'decal', snow: false })
@@ -78,6 +115,20 @@ export class Zone {
             im.receiveShadow = true
             im.computeBoundingSphere()
             this.group.add(im)
+            if (part.c / 3 < 260) continue
+            const size = Math.max(...M.size),
+              ix = (part.far ??= coarse(M, part, size / 26))
+            if (ix.length > part.c * 0.7) continue
+            const g2 = new THREE.BufferGeometry()
+            for (const k in M.g.attributes) g2.setAttribute(k, M.g.attributes[k])
+            g2.setIndex(ix)
+            g2.boundingSphere = M.g.boundingSphere
+            const far = new THREE.InstancedMesh(g2, im.material, I.length)
+            far.castShadow = im.castShadow
+            far.receiveShadow = true
+            far.count = 0
+            this.group.add(far)
+            this.lods.push({ im, far, all: im.instanceMatrix.array.slice(), I, near: Math.max(7, size * 4.5), was: '' })
           }
       }),
     )
@@ -85,6 +136,25 @@ export class Zone {
     this.dec = new Decals()
     this.chunks = []
     this.inst = {}
+  }
+  // что рядом, рисуется подробно, что далеко, грубо
+  lod(p, k) {
+    for (const l of this.lods) {
+      let was = ''
+      for (const i of l.I) was += Math.hypot(i.x - p.x, i.y - p.y, i.z - p.z) < l.near * k * (i.s || 1) ? 1 : 0
+      if (was === l.was) continue
+      l.was = was
+      let a = 0,
+        b = 0
+      for (let i = 0; i < was.length; i++) (was[i] === '1' ? l.im : l.far).instanceMatrix.array.set(l.all.subarray(i * 16, i * 16 + 16), 16 * (was[i] === '1' ? a++ : b++))
+      l.im.count = a
+      l.far.count = b
+      for (const m of [l.im, l.far]) {
+        m.visible = m.count > 0
+        m.instanceMatrix.needsUpdate = true
+        if (m.count) m.computeBoundingSphere()
+      }
+    }
   }
   more(packs) {
     return this.finish(packs)
