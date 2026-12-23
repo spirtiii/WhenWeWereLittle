@@ -1019,22 +1019,23 @@ export class Film {
       t = 0,
       done = null,
       wait = 0
-    this.caught = () => n.dist < 2.8 && (done ??= 'fast')
+    // первые секунды он рвёт с места: погоня не кончается у дверей магазина
+    this.caught = () => t > 7 && n.dist < 2.8 && (done ??= 'fast')
     this.mutter('h_stop').then(() => !done && this.shout('dimka_run', n.head))
     snd.music('search', 1)
     const go = () => i < P.length && !done && n.go(P[i][0], P[i][1], { speed: 3 }).then(() => (i++, go()))
     go()
     await this.job((dt) => {
       t += dt
-      const far = n.dist > 12.5 && t > 2.5,
-        base = t < 26 ? 3.05 : t < 48 ? 2.6 : 2
+      const far = n.dist > 12.5 && t > 3,
+        base = t < 7 ? (n.dist < 8 ? 5.4 : 3.6) : t < 26 ? 3.05 : t < 48 ? 2.6 : 2
       if (n.goal) n.goal.speed = far ? 0.01 : n.dist < 3.2 ? base + 0.35 : base
       if (far && n.v < 0.15) {
         n.turnTo(Math.atan2(G.player.p.x - n.p.x, G.player.p.z - n.p.z), dt * 2)
         n.a.play('laugh')
         if ((wait -= dt) < 0) (wait = 7), snd.speak('b_catch', { at: () => n.head, v: 2.4 })
       }
-      if (n.dist < 1.6 && !this.busy) done ??= 'fast'
+      if (t > 7 && n.dist < 1.6 && !this.busy) done ??= 'fast'
       if (i >= P.length && n.dist < 3.4) done ??= 'slow'
       return done ? false : undefined
     })
