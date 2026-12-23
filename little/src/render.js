@@ -2,11 +2,11 @@
 import * as THREE from 'three'
 import { U } from './mat.js'
 export const PRESETS = [
-  { name: 'Низкое', scale: 0.7, msaa: 0, shadow: 1024, area: 34, ao: 0, bloom: 3, rays: 0, grass: 0, leaves: 0.35, npc: 26, snow: 512, detail: 0.6, parts: 500, far: 170, env: 64 },
-  { name: 'Среднее', scale: 0.85, msaa: 2, shadow: 2048, area: 40, ao: 0, bloom: 4, rays: 1, grass: 9000, leaves: 0.6, npc: 40, snow: 1024, detail: 1, parts: 1200, far: 230, env: 64 },
-  { name: 'Высокое', scale: 1, msaa: 4, shadow: 2048, area: 44, ao: 8, bloom: 5, rays: 1, grass: 26000, leaves: 0.85, npc: 60, snow: 2048, detail: 1, parts: 2500, far: 320, env: 128 },
-  { name: 'Ультра', scale: 1, msaa: 4, shadow: 4096, area: 60, ao: 12, bloom: 5, rays: 1, grass: 52000, leaves: 1, npc: 90, snow: 2048, detail: 1, parts: 4500, far: 420, env: 128 },
-  { name: 'Кинематографическое', scale: 1.25, msaa: 4, shadow: 4096, area: 70, ao: 18, bloom: 6, rays: 1, grass: 80000, leaves: 1, npc: 120, snow: 2048, detail: 1, parts: 7000, far: 520, env: 256 },
+  { name: 'Низкое', mpx: 0.8, scale: 0.7, msaa: 0, shadow: 1024, area: 34, ao: 0, bloom: 3, rays: 0, grass: 0, leaves: 0.35, npc: 26, snow: 512, detail: 0.6, parts: 500, far: 170, env: 64 },
+  { name: 'Среднее', mpx: 1.6, scale: 0.85, msaa: 2, shadow: 2048, area: 40, ao: 0, bloom: 4, rays: 1, grass: 9000, leaves: 0.6, npc: 40, snow: 1024, detail: 1, parts: 1200, far: 230, env: 64 },
+  { name: 'Высокое', mpx: 3, scale: 1, msaa: 4, shadow: 2048, area: 44, ao: 8, bloom: 5, rays: 1, grass: 26000, leaves: 0.85, npc: 60, snow: 2048, detail: 1, parts: 2500, far: 320, env: 128 },
+  { name: 'Ультра', mpx: 4.6, scale: 1, msaa: 4, shadow: 4096, area: 60, ao: 12, bloom: 5, rays: 1, grass: 52000, leaves: 1, npc: 90, snow: 2048, detail: 1, parts: 4500, far: 420, env: 128 },
+  { name: 'Кинематографическое', mpx: 7, scale: 1.25, msaa: 4, shadow: 4096, area: 70, ao: 18, bloom: 6, rays: 1, grass: 80000, leaves: 1, npc: 120, snow: 2048, detail: 1, parts: 7000, far: 520, env: 256 },
 ]
 const FSQ = 'varying vec2 v;void main(){v=position.xy*.5+.5;gl_Position=vec4(position.xy,0.,1.);}'
 const pass = (frag, uniforms, defines = {}, o = {}) => new THREE.ShaderMaterial({ vertexShader: FSQ, fragmentShader: 'varying vec2 v;\n' + frag, uniforms, defines, depthTest: false, depthWrite: false, toneMapped: false, ...o })
@@ -129,7 +129,8 @@ export class Renderer {
       h = innerHeight,
       pr = Math.min(devicePixelRatio || 1, q.scale > 1 ? 2.5 : 2) * q.scale * this.dyn
     this.gl.setPixelRatio(1)
-    const cap = 2600 / Math.max(w * pr, h * pr),
+    // предел по числу точек: большой экран планшета не должен считать лишнее
+    const cap = Math.min(2600 / Math.max(w * pr, h * pr), Math.sqrt((q.mpx * 1e6) / (w * h * pr * pr)) * this.dyn),
       k = pr * Math.min(1, cap)
     const W = (this.W = Math.max(64, Math.round(w * k))),
       H = (this.H = Math.max(64, Math.round(h * k)))
