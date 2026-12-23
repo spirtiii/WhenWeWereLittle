@@ -409,7 +409,7 @@ function apply() {
 }
 function settings(back) {
   const b = panel('Настройки'),
-    q0 = cfg.q
+    q0 = G.q
   const row = (k, title, min, max, step, f = (v) => v) => {
     const l = document.createElement('label'),
       i = document.createElement('input'),
@@ -643,7 +643,7 @@ document.addEventListener('pointerdown', () => context(), true)
 let rz
 window.addEventListener('resize', () => {
   clearTimeout(rz)
-  rz = setTimeout(() => G.R?.build(), 160)
+  rz = setTimeout(() => G.R?.q && G.R.build(), 160)
 })
 const screen = $('screen')
 screen.onpointerdown = (e) => {

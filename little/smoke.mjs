@@ -22,13 +22,13 @@ const b = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-un
 const page = await b.newPage({ viewport: { width: 480, height: 270 } })
 const errors = []
 page.on('pageerror', (e) => errors.push(e.message + '\n' + e.stack))
-page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+page.on('console', (m) => (m.type() === 'error' ? errors.push(m.text()) : m.text().startsWith('· ') && console.log(m.text())))
 await page.addInitScript(() => localStorage.setItem('little.2014.v2.settings', '{"q":0}'))
 await page.goto(pathToFileURL(resolve('../index.html')).href)
 const log = await page.evaluate(
   async ({ from, to, answers, extra, side }) => {
     const A = window.LITTLE_APP,
-      log = [],
+      log = { a: [], push: (t) => console.log('· ' + log.a[log.a.push(t) - 1]) },
       zz = (ms) => new Promise((r) => setTimeout(r, ms))
     A.manual = true
     await A.ready
@@ -42,6 +42,7 @@ const log = await page.evaluate(
     const step = (n = 6, inp = {}) => {
       for (let i = 0; i < n; i++) A.ui.tick(0.04, inp)
       if (A.choice()) A.choice().pick(Math.min(answers[ans++ % answers.length], document.querySelectorAll('#choice button').length - 1))
+      if (!document.getElementById('power').hidden) document.getElementById('use').click()
       A.skip()
     }
     // промотать сцену, пока игра занята
@@ -93,7 +94,7 @@ const log = await page.evaluate(
       push(first)
       let end = null,
         best = first
-      while (heap.length) {
+      while (heap.length && seen.size < 150000) {
         const c = pop(),
           d = Math.hypot(c.x - target.x, c.z - target.z),
           dy = Math.abs(c.y + 1.1 - target.y)
@@ -155,8 +156,8 @@ const log = await page.evaluate(
     try {
       for (const o of side) {
         const r = await walk(o)
-        await film.use(G.active)
-        await settle()
+        film.use(G.active)
+        await settle(3000)
         log.push('побочное ' + o + ' · ' + r)
       }
       for (let i = 0; i < 40 && film.s && film.s.stage < to && A.mode() !== 'panel'; i++) {
@@ -181,12 +182,11 @@ const log = await page.evaluate(
     } catch (e) {
       log.push('ОШИБКА ' + e.message + ' ' + (e.stack || '').split('\n')[1])
     }
-    return log
+    return log.a
   },
   { from, to, answers, extra, side },
 )
 if (arg('shots')) await page.screenshot({ path: arg('shots') })
 await b.close()
-console.log(log.join('\n'))
 if (errors.length) console.log('Ошибки страницы:\n' + [...new Set(errors)].slice(0, 5).join('\n'))
 process.exit(errors.length || log.at(-1).startsWith('ОШИБКА') ? 1 : 0)

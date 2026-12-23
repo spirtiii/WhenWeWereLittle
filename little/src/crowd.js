@@ -36,11 +36,11 @@ export const CAST = {
     { id: 'janitor', who: 'man_w', at: [2.5, 13.4, -1.2], clip: 'sweep', when: S(12, 13) },
     { id: 'dimka', who: 'boy_w', at: [-3.2, 8.4, 0.3], clip: 'idle', talk: 'dimka', bark: ['b_catch'], when: S(12, 18) },
     { id: 'katya', who: 'girl_w', at: [1.9, 7.6, 2.1], clip: 'child', talk: 'katya', bark: ['b_fair'], when: S(12, 18) },
-    { id: 'slava', who: 'teen_w', y: 0.2, at: [21, -54.4, 0.7], clip: 'idle', talk: 'slava', when: S(12, 13) },
+    { id: 'slava', who: 'teen_s', y: 0.2, at: [21, -54.4, 0.7], clip: 'idle', talk: 'slava', when: S(12, 13) },
     { id: 'teacher', who: 'teacher', y: 0.2, at: [34.9, -53.4, -H], clip: 'idle3', talk: 'teacher', when: S(12, 13) },
-    { id: 'lena', who: 'lena_w', y: 0.2, at: [31.95, -53.28, H], clip: 'sit2', seat: 0.45, talk: 'lena', when: S(12, 13) },
+    { id: 'lena', who: 'lena_c_w', y: 0.2, at: [31.95, -53.28, H], clip: 'sit2', seat: 0.45, talk: 'lena', when: S(12, 13) },
     { id: 'lena', who: 'lena_w', at: [-11.6, 5.7, 1.2], clip: 'idle', talk: 'lena', when: S(14, 18) },
-    ...[[28.22, -55.53], [28.22, -53.28], [29.92, -55.53], [29.92, -51.13], [31.62, -56.37], [31.62, -51.97], [28.22, -51.13]].map(([x, z], i) => ({ id: 'mate' + i, who: ['boy_w', 'girl_w', 'misha_w', 'girl_w', 'boy_w', 'lena_w', 'teen_w'][i], shift: [[1.2, 0.8, 0.7], [0.7, 0.9, 1.2], [0.7, 1.1, 0.8], [1.3, 0.8, 1], [0.8, 0.8, 1.2], [0.8, 1.1, 0.7], [1.1, 1, 0.8]][i], y: 0.2, at: [x + 0.33, z, H], clip: 'sit2', seat: 0.45, when: S(12, 13), bark: i === 1 ? ['b_copy'] : i === 0 ? ['b_pen'] : null, voice: i === 1 ? 'katya' : 'dimka' })),
+    ...[[28.22, -55.53], [28.22, -53.28], [29.92, -55.53], [29.92, -51.13], [31.62, -56.37], [31.62, -51.97], [28.22, -51.13]].map(([x, z], i) => ({ id: 'mate' + i, who: ['boy_c_w', 'girl_c_w', 'boy_c_w', 'girl_c_w', 'boy_c_w', 'lena_c_w', 'teen_s'][i], shift: [[1.2, 0.8, 0.7], [0.7, 0.9, 1.2], [0.7, 1.1, 0.8], [1.3, 0.8, 1], [0.8, 0.8, 1.2], [0.8, 1.1, 0.7], [1.1, 1, 0.8]][i], y: 0.2, at: [x + 0.33, z, H], clip: 'sit2', seat: 0.45, when: S(12, 13), bark: i === 1 ? ['b_copy'] : i === 0 ? ['b_pen'] : null, voice: i === 1 ? 'katya' : 'dimka' })),
     { id: 'aunt', who: 'aunt_w', at: [-13.4, 14.1, 1.5], clip: 'cold', talk: 'aunt', when: S(14, 18) },
     { id: 'serega', who: 'serega_w', at: [-16.4, 15.5, -H], clip: 'push', talk: 'serega', when: S(14, 18) },
     { id: 'walk1', who: 'woman_w', path: [[-40, 12.4], [-20, 12.2], [0, 12.4], [20, 12.2], [34.6, 12.4], [34.8, -10.5], [44, -9.4], [44.6, 2], [45.4, 10], [36, 10.8], [20, 11.9], [-10, 11.9], [-40, 11.9]], clip: 'walk', speed: 1.05, when: S(12, 18) },
@@ -248,6 +248,7 @@ export async function crowd(G, packs, winter) {
       src = await person(P, d.who),
       zone = d.y === undefined ? 'out' : d.y > 1 ? 'flat' : d.at?.[1] < -40 ? 'school' : 'shop',
       a = new Actor(src, Z[zone].lamps, Z[zone].env, { shift: d.shift, winter: winter && d.y === undefined })
+    if (/_w$/.test(d.who) && !/_c_w$/.test(d.who)) a.curl(0.2)
     Z[zone].group.add(a.root)
     out.push(new Npc(G, d, a))
   }

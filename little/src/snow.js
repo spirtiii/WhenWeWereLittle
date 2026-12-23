@@ -75,7 +75,7 @@ diffuseColor.rgb=al;}`,
       rough: 'roughnessFactor=gR;',
       normal: 'normal=normalize((viewMatrix*vec4(normalize(gN),0.)).xyz);',
       // искры на свету фонарей и солнца
-      end: `{vec2 g=floor(vW.xz*90.);float r=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);vec3 rd=normalize(vec3(fract(r*17.3)-.5,.55,fract(r*71.7)-.5));float sp=step(.965,r)*pow(max(dot(normalize(cameraPosition-vW+vec3(0.,1.5,0.)),rd),0.),24.);float ds=distance(vW,cameraPosition);reflectedLight.directSpecular+=sp*(reflectedLight.directDiffuse*5.+vec3(.02,.03,.06))*(1.-smoothstep(5.,13.,ds));reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.006,.012,.035);}`,
+      end: `{vec2 g=floor(vW.xz*210.);float r=fract(sin(dot(g,vec2(12.9898,78.233)))*43758.5453);vec3 rd=normalize(vec3(fract(r*17.3)-.5,.55,fract(r*71.7)-.5));float sp=step(.982,r)*pow(max(dot(normalize(cameraPosition-vW+vec3(0.,1.5,0.)),rd),0.),24.);float ds=distance(vW,cameraPosition);reflectedLight.directSpecular+=sp*(reflectedLight.directDiffuse*5.+vec3(.02,.03,.06))*(1.-smoothstep(5.,13.,ds));reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.006,.016,.05);}`,
     })
     this.group = new THREE.Group()
     const grid = (n, cell, hole, low) => {

@@ -103,7 +103,8 @@ if(kd>1.5&&kd<2.5){diffuseColor.rgb*=uShift;}
 if(kd<.5){diffuseColor.rgb*=vec3(1.04,.97,.93);diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.2,.84,.8),uFrost*vC.z*smoothstep(.6,.2,ns(vMapUv*1.3)));}
 diffuseColor.rgb*=.55+.45*vC.y;`,
     rough: 'roughnessFactor=kd<.5?.52:kd<1.5?.46:kd<2.5?.88:.09;',
-    end: `if(kd<.5){float bl=pow(1.-max(dot(normal,geometryViewDir),0.),3.);reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.5,.16,.08)*bl*.35;}`,
+    end: `if(kd<.5){float bl=pow(1.-max(dot(normal,geometryViewDir),0.),3.);reflectedLight.indirectDiffuse+=material.diffuseColor*vec3(.5,.16,.08)*bl*.35;}
+if(uFrost>0.)reflectedLight.indirectDiffuse*=1.75;`,
   })
 }
 const _q = new THREE.Quaternion(),

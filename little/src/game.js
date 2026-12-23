@@ -95,7 +95,7 @@ export class Game {
       return a
     }
     // дома зимой герой в домашнем, на улице в куртке
-    this.suits = { home: await suit('hero_s'), out: winter && (await suit('hero_w')) }
+    this.suits = { home: await suit(winter ? 'hero_h_w' : 'hero_s'), out: winter && (await suit('hero_w')) }
     const a = (this.body = this.suits.out || this.suits.home)
     const was = this.player
     this.player = new Player(this, a)
@@ -197,7 +197,9 @@ export class Game {
     return this.npcs.find((n) => n.id === id && !n.hidden) || this.npcs.find((n) => n.id === id)
   }
   bodyFor(s) {
-    const home = !s.winter || s.stage < 13 || (s.stage === 18 && this.room?.zone === 'flat')
+    // куртку снимают дома и в классе
+    const home = !s.winter || s.stage < 13 || (s.stage > 13 && this.room?.zone === 'flat') || this.room?.name === 'class'
+    if (this.body === (home ? this.suits.home : this.suits.out) && this.player.a === this.body) return
     this.body = home ? this.suits.home : this.suits.out
     this.player.wear(this.body)
     if (this.world && this.room !== undefined) this.lampsFor(this.room)
@@ -678,6 +680,7 @@ export class Game {
         else W.zones[r.zone].setEnv(r.rt.texture)
         this.body.mesh.material.envMap = r.rt.texture
       } else this.body.mesh.material.envMap = R.outEnv
+      if (this.s && !this.menu) this.bodyFor(this.s)
       this.lampsFor(r)
       if (was === undefined) R.indoor = r ? 1 : 0
     } else if (r && r.dirty && this.n % 6 === 0) this.probe(r)

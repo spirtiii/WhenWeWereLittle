@@ -261,6 +261,7 @@ export class Film {
     this.end = this.phone = this.gaze = this.talk = this.shoot = this.camera = this.scene = this.up = null
     this.busy = 0
     G.crouch = false
+    this.ui.sub()
     if (G.ball) G.ball.own = null
     for (const n of G.npcs) {
       if (n.d0) n.d = n.d0

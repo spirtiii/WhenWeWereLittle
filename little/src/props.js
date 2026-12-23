@@ -90,27 +90,14 @@ export function props(W, { winter }) {
   if (winter) {
     put('snowman', (g) => {
       const S = ['snow', 0xf2f5fa, { k: 0.5 }]
-      const ball = (y, r) => {
-        const n = 6
-        for (let i = 0; i < n; i++) {
-          const a = -Math.PI / 2 + (i / n) * Math.PI,
-            b = -Math.PI / 2 + ((i + 1) / n) * Math.PI
-          g.cyl(1.0, y + Math.sin(a) * r, 8.8, Math.cos(a) * r, Math.cos(b) * r, (Math.sin(b) - Math.sin(a)) * r, S, { seg: 14, caps: false })
-        }
-      }
-      ball(0.4, 0.46)
-      ball(1.0, 0.33)
+      g.ball(1, 0.36, 8.8, 0.46, S, { lump: 0.05 })
+      g.ball(1, 1.0, 8.8, 0.33, S, { lump: 0.05 })
       g.tube([[0.75, 1.05, 8.8], [0.4, 1.3, 8.7]], 0.014, ['bark'], { seg: 5 })
       g.tube([[1.25, 1.05, 8.8], [1.62, 1.22, 8.95]], 0.014, ['bark'], { seg: 5 })
     })
     W.solid(0.6, 8.4, 1.4, 9.2, 0, 1.4)
     put('snowhead', (g) => {
-      const n = 6
-      for (let i = 0; i < n; i++) {
-        const a = -Math.PI / 2 + (i / n) * Math.PI,
-          b = -Math.PI / 2 + ((i + 1) / n) * Math.PI
-        g.cyl(1.0, 1.48 + Math.sin(a) * 0.22, 8.8, Math.cos(a) * 0.22, Math.cos(b) * 0.22, (Math.sin(b) - Math.sin(a)) * 0.22, ['snow', 0xf2f5fa, { k: 0.5 }], { seg: 12, caps: false })
-      }
+      g.ball(1, 1.48, 8.8, 0.22, ['snow', 0xf2f5fa, { k: 0.5 }], { lump: 0.05 })
       for (const s of [-0.08, 0.08]) g.box(1 + s - 0.016, 1.52, 8.575, 1 + s + 0.016, 1.552, 8.61, ['leather', 0x111111, { k: 1 }])
       g.push(1.0, 1.47, 8.6, 0, -Math.PI / 2).cyl(0, 0, 0, 0.028, 0.004, 0.17, ['plaster', 0xd9691e, { k: 1 }], { seg: 7 }).pop()
       g.cyl(1.0, 1.64, 8.8, 0.17, 0.13, 0.17, ['metal', 0x8a8f94, { k: 1 }], { seg: 12 })

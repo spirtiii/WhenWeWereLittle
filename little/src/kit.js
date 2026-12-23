@@ -69,6 +69,25 @@ export class Geo {
     return this.box(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2, mt, o)
   }
   // цилиндр/конус вдоль Y
+  // шар, чуть неровный: снежный ком слеплен руками
+  ball(x, y, z, r, mt, { seg = 22, rows = 14, lump = 0 } = {}) {
+    const m = this.mat(mt),
+      s = this.p.length / 3
+    for (let j = 0; j <= rows; j++)
+      for (let i = 0; i <= seg; i++) {
+        const a = (i / seg) * Math.PI * 2,
+          b = (j / rows - 0.5) * Math.PI,
+          n = V(Math.cos(a) * Math.cos(b), Math.sin(b), Math.sin(a) * Math.cos(b)),
+          k = r * (1 + lump * (Math.sin(n.x * 5 + y * 9) * Math.sin(n.y * 6 + x) + Math.sin(n.z * 7 + y * 4)) * 0.5)
+        this.vert(V(x + n.x * k, y + n.y * k, z + n.z * k), n, a * r, b * r, m)
+      }
+    for (let j = 0; j < rows; j++)
+      for (let i = 0; i < seg; i++) {
+        const k = s + j * (seg + 1) + i
+        this.i.push(k, k + seg + 1, k + seg + 2, k, k + seg + 2, k + 1)
+      }
+    return this
+  }
   cyl(x, y, z, r0, r1, h, mt, { seg = 10, caps = true, arc = Math.PI * 2 } = {}) {
     const m = this.mat(mt),
       s = this.p.length / 3

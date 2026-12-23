@@ -2,6 +2,55 @@
 import * as THREE from 'three'
 import { FL } from './town.js'
 import { lit, U, EXTRA } from './mat.js'
+// морозные «перья» на стекле: растут от краёв створки, к углам гуще
+let fernTex
+function ferns() {
+  if (fernTex) return fernTex
+  const N = 512,
+    c = document.createElement('canvas'),
+    x = c.getContext('2d')
+  c.width = c.height = N
+  x.fillStyle = '#000'
+  x.fillRect(0, 0, N, N)
+  x.lineCap = 'round'
+  let seed = 7
+  const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const leaf = (px, py, a, len, w, lv) => {
+    const n = Math.max(4, Math.round(len / (lv ? 5 : 6))),
+      bend = (R() - 0.5) * (lv ? 0.5 : 1.3)
+    for (let i = 0; i < n; i++) {
+      const t = i / n,
+        s = len / n,
+        qx = px + Math.cos(a) * s,
+        qy = py + Math.sin(a) * s,
+        v = Math.round(255 * (0.3 + 0.55 * (1 - t)) * (lv === 2 ? 0.7 : 1))
+      x.strokeStyle = `rgba(${v},${v},${v},.8)`
+      x.lineWidth = Math.max(0.5, w * (1 - t))
+      x.beginPath()
+      x.moveTo(px, py)
+      x.lineTo(qx, qy)
+      x.stroke()
+      if (lv < 2 && i > 0) for (const d of [-1, 1]) leaf(qx, qy, a + d * (0.85 + R() * 0.25), len * (lv ? 0.2 : 0.3) * Math.sin(Math.PI * Math.min(1, 0.18 + t * 0.85)), w * 0.5, lv + 1)
+      px = qx
+      py = qy
+      a += bend / n
+    }
+  }
+  for (let i = 0; i < 34; i++) {
+    const k = R(),
+      low = k < 0.5,
+      side = k < 0.75 ? 0 : 1
+    const px = low ? R() * N : side * N,
+      py = low ? N : N * (0.25 + 0.75 * Math.sqrt(R())),
+      a = low ? -Math.PI / 2 + (R() - 0.5) * 1.3 : (side ? Math.PI : 0) + (side ? 1 : -1) * (0.2 + R() * 0.7)
+    leaf(px, py, a, N * (low ? 0.16 + R() * 0.3 : 0.12 + R() * 0.18), 2.6, 0)
+  }
+  fernTex = new THREE.CanvasTexture(c)
+  fernTex.wrapS = THREE.RepeatWrapping
+  fernTex.generateMipmaps = true
+  fernTex.minFilter = THREE.LinearMipmapLinearFilter
+  return fernTex
+}
 const WH = ['plaster', 0xe8e1d2, { k: 0.95 }],
   CEIL = ['plaster', 0xf0ebe0, { k: 0.95 }],
   WOOD = ['oak', 0x8d5a34, { k: 0.7, gloss: 0.15 }],
@@ -43,10 +92,11 @@ export function innerWindow(W, zone, x, y, z, w, h, dir, { curtain, rad = true, 
     lit(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: 1, roughness: 0.05, envMap: Z.env, depthWrite: false, side: THREE.DoubleSide }), Z.lamps, {
       key: 'pane',
       snow: false,
-      color: `{float edge=min(min(vUv2.x,1.-vUv2.x)*${f(w)},min(vUv2.y,1.-vUv2.y)*${f(h)});float a=ns(vUv2*vec2(.33,.27)+.2),b=ns(vUv2*vec2(.7,.55)+a*.2);float fr=uSnow*smoothstep(.34+.5*a,.02,edge+vUv2.y*.16);float fern=pow(abs(sin((b*9.+a*17.)*3.1416)),3.);float k=clamp(fr*(.45+.75*fern),0.,.94);diffuseColor=vec4(mix(vec3(.55,.6,.62),vec3(.72,.82,.96),fr),k+.045);}`,
+      uniforms: { uFern: { value: ferns() } },
+      color: `{vec2 e=vec2(abs(fract(vUv2.x*2.)-.5)*2.,vUv2.y);float edge=min((1.-e.x)*${f(w / 4)},min(vUv2.y,1.-vUv2.y)*${f(h)}+vUv2.y*.1);float fr=uSnow*smoothstep(.42+.3*ns(vUv2*vec2(.6,.5)),.0,edge);float fern=texture2D(uFern,vec2(vUv2.x*2.,vUv2.y)).r;float k=uSnow*clamp(fern*(.35+fr*.75)+fr*fr*.5,0.,.95);diffuseColor=vec4(mix(vec3(.55,.6,.62),vec3(.74,.84,.98),min(1.,k*2.)),k+.045);}`,
       vert: 'varying vec2 vUv2;',
       vmain: 'vUv2=uv;',
-      frag: 'varying vec2 vUv2;',
+      frag: 'varying vec2 vUv2;uniform sampler2D uFern;',
       rough: 'roughnessFactor=.08+.6*step(.2,diffuseColor.a);',
     }),
   )

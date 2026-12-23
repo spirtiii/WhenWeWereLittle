@@ -1,11 +1,12 @@
 {
   "name": "little",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Когда мы были маленькими — два дня 2014 года",
   "scripts": {
-    "test": "node --test story.test.js",
     "build": "node build.mjs",
-    "smoke": "node build.mjs --smoke && python smoke.py"
+    "test": "node --test story.test.js",
+    "smoke": "node build.mjs && node smoke.mjs",
+    "ui": "node build.mjs && node ui.mjs"
   },
   "type": "module",
   "dependencies": {

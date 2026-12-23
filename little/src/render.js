@@ -30,11 +30,12 @@ const K = (h, az, el, sun, si, zen, hor, amb, exp, fog, fogC, cover, lamp, win, 
 const DAY = {
   s: [
     K(5, -75, 4, 0xffa860, 1.5, 0x5f86b8, 0xffcf96, 0.8, 1, 0.006, 0xffd9a8, 0.42, 0, 0.1, 0, 0xffe2b8, 0xc09a86),
-    K(8.2, -58, 25, 0xffcf8c, 5.2, 0x5d93c6, 0xf6dcae, 1, 0.92, 0.0042, 0xffe0ae, 0.46, 0, 0, 0, 0xfff2da, 0xc6b49c),
-    K(11.3, -28, 40, 0xffdca2, 5.6, 0x5792c8, 0xf0dcb4, 1, 0.86, 0.003, 0xffe6bc, 0.5, 0, 0, 0, 0xfff6e4, 0xc8bca8),
-    K(14.5, 28, 38, 0xffd694, 5.6, 0x5a92c2, 0xf4d9a6, 1, 0.86, 0.0032, 0xffe0aa, 0.48, 0, 0, 0, 0xfff2da, 0xc6b69c),
-    K(17.8, 58, 17, 0xffb45c, 5.4, 0x6c8fb0, 0xffcf86, 0.95, 0.95, 0.0055, 0xffcb82, 0.46, 0, 0.06, 0, 0xffe2b0, 0xbf9676),
-    K(20.4, 74, 6, 0xff8f3c, 3.6, 0x5c719c, 0xffb067, 0.8, 1.15, 0.007, 0xffa962, 0.48, 0.5, 0.45, 0, 0xffc088, 0x9a6f72),
+    K(8.2, -58, 25, 0xffcb80, 5.8, 0x6b99be, 0xffdf9c, 1, 0.94, 0.0044, 0xffdb98, 0.44, 0, 0, 0, 0xfff0cc, 0xccb48e),
+    K(11.3, -28, 40, 0xffd792, 6, 0x6397c0, 0xf8dda2, 1, 0.88, 0.0032, 0xffe2a8, 0.48, 0, 0, 0, 0xfff4d8, 0xcdbd9c),
+    K(14.5, 28, 38, 0xffd084, 6, 0x6795ba, 0xfbd894, 1, 0.88, 0.0034, 0xffdb96, 0.46, 0, 0, 0, 0xfff0cc, 0xcbb690),
+    K(17.8, 58, 19, 0xffb352, 6.4, 0x7c93a6, 0xffcf78, 0.98, 1, 0.0052, 0xffc870, 0.46, 0, 0.06, 0, 0xffe0a0, 0xc4986c),
+    K(19.7, 68, 11.5, 0xffa040, 5.8, 0x76849c, 0xffbe62, 0.92, 1.08, 0.006, 0xffb65c, 0.48, 0.15, 0.3, 0, 0xffcf8a, 0xb0806a),
+    K(20.5, 75, 5.5, 0xff8c38, 3.8, 0x5e7096, 0xffae5e, 0.84, 1.15, 0.007, 0xffa658, 0.48, 0.55, 0.45, 0, 0xffbe80, 0x9a6f6c),
     K(21.1, 80, 1.5, 0xff7434, 1.3, 0x3c4d7a, 0xe88a5c, 0.72, 1.4, 0.007, 0xd98a64, 0.48, 1, 0.65, 0.1, 0xf0a078, 0x6a5470),
     K(23.8, 40, 38, 0x8ea4d8, 0.35, 0x0e1730, 0x2c3450, 0.5, 1.75, 0.006, 0x2a3350, 0.42, 1, 0.3, 1, 0x3c4664, 0x161d34),
   ],
@@ -172,7 +173,7 @@ gl_FragColor=vec4(vec3(clamp(1.-o*R*1.7/float(N)*2.,0.,1.)),1.);}`,
       `uniform sampler2D t,b;uniform vec2 px;void main(){vec3 c=vec3(0.);for(int x=-1;x<2;x++)for(int y=-1;y<2;y++)c+=texture2D(t,v+vec2(x,y)*px).rgb*(x==0?2.:1.)*(y==0?2.:1.);gl_FragColor=vec4(texture2D(b,v).rgb+c/16.*.85,1.);}`,
       { t: u(null), b: u(null), px: u(new THREE.Vector2()) },
     )
-    this.mMask = pass(`uniform sampler2D t,tD;void main(){float z=texture2D(tD,v).r;vec3 c=min(texture2D(t,v).rgb,vec3(6.));gl_FragColor=vec4(z>=.99999?c:vec3(0.),1.);}`, { t: u(null), tD: D })
+    this.mMask = pass(`uniform sampler2D t,tD;void main(){float z=texture2D(tD,v).r;vec3 c=min(texture2D(t,v).rgb,vec3(2.6));gl_FragColor=vec4(z>=.99999?c:vec3(0.),1.);}`, { t: u(null), tD: D })
     this.mRay = pass(`uniform sampler2D t;uniform vec2 sp;uniform float len;void main(){vec2 d=(sp-v)*len/24.;vec3 c=vec3(0.);float w=1.,s=0.;vec2 q=v+d*fract(52.98*fract(dot(gl_FragCoord.xy,vec2(.0671,.00584))));for(int i=0;i<24;i++){c+=texture2D(t,clamp(q,0.,1.)).rgb*w;s+=w;w*=.95;q+=d;}gl_FragColor=vec4(c/s,1.);}`, { t: u(null), sp: u(new THREE.Vector2()), len: u(0.8) })
     this.mOut = pass(
       POS +
@@ -200,7 +201,7 @@ void main(){vec3 c;
  gl_FragColor=vec4(o,1.);}`,
       {
         t: u(null), tA: u(this.ao[1].texture), tB: u(this.bl[0][1].texture), tR: u(this.ray[1].texture), tL: u(this.lum.texture), eye: u(new THREE.Vector2(0.2, 0)), uNoise: U.uNoise, tD: D, ip: IP, px: PX, cw: u(new THREE.Matrix4()),
-        fogC: u(C(0)), sunC: u(C(0)), sunD: U.uSunDir, tint: u(C(0xffffff)), shT: u(C(0xffffff)), hiT: u(C(0xffffff)), fogK: u(0), fogH: u(1), exp_: u(1), bl: u(0.09), ray: u(0), sat: u(1), vig: u(0.38), grain: u(0.035), time: U.uTime, aoK: u(q.ao ? 1 : 0), cold: u(0), fade: u(0), blur: u(0), inside: u(0),
+        fogC: u(C(0)), sunC: u(C(0)), sunD: U.uSunDir, tint: u(C(0xffffff)), shT: u(C(0xffffff)), hiT: u(C(0xffffff)), fogK: u(0), fogH: u(1), exp_: u(1), bl: u(0.09), ray: u(0), sat: u(1), vig: u(0.38), grain: u(0.035), time: U.uTime, aoK: u(q.ao ? 0.72 : 0), cold: u(0), fade: u(0), blur: u(0), inside: u(0),
       },
       q.msaa ? {} : { FXAA: 1 },
     )
@@ -217,8 +218,8 @@ void main(){vec3 c;
       az = (L.az * Math.PI) / 180,
       el = (L.el * Math.PI) / 180
     U.uSunDir.value.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el))
-    S.uZen.value.copy(L.zen)
-    S.uHor.value.copy(L.hor)
+    S.uZen.value.copy(L.zen).multiplyScalar(winter ? 1 : 1.18)
+    S.uHor.value.copy(L.hor).multiplyScalar(winter ? 1 : 1.25)
     S.uSunC.value.copy(L.sun).multiplyScalar(Math.min(1.4, L.si * 0.32))
     S.uCloudA.value.copy(L.cA)
     S.uCloudB.value.copy(L.cB)
@@ -261,19 +262,19 @@ void main(){vec3 c;
     o.fogK.value = L.fog
     o.fogH.value = 1
     const day = 1 - THREE.MathUtils.smoothstep(L.lamp, 0, 0.5)
-    this.hemi.intensity = I * (winter ? 0.05 + 0.2 * day : 0.06 + 0.5 * day)
+    this.hemi.intensity = I * (winter ? 0.05 + 0.2 * day : 0.06 + 0.3 * day)
     this.hemi.color.setRGB(...(winter ? [0.8, 0.9, 1.1] : [1.05, 0.96, 0.8]))
     this.hemi.groundColor.setRGB(...(winter ? [0.9, 0.95, 1.1] : [1.3, 1.08, 0.8]))
-    this.amb = (winter ? 1.05 : 1.75) * L.amb
+    this.amb = (winter ? 1.45 : 1.75) * L.amb
     o.exp_.value = THREE.MathUtils.lerp(L.exp * (winter ? 1 : 1.12), this.inExp ?? 1.6, I) * 0.92
-    const E = (this.eyeK = winter ? THREE.MathUtils.lerp(0.055 + 0.17 * THREE.MathUtils.smoothstep(L.si, 0.5, 1.6), 0.16, I) : THREE.MathUtils.lerp(0.13 + 0.06 * THREE.MathUtils.smoothstep(L.si, 0.5, 4), 0.17, I))
+    const E = (this.eyeK = winter ? THREE.MathUtils.lerp(0.055 + 0.17 * THREE.MathUtils.smoothstep(L.si, 0.5, 1.6), 0.16, I) : THREE.MathUtils.lerp(0.135 + 0.07 * THREE.MathUtils.smoothstep(L.si, 0.5, 4), 0.145, I))
     o.eye.value.set(E, THREE.MathUtils.lerp(0.4, 0.8, I))
     o.tint.value.setRGB(...(w ? [0.93, 0.985, 1.09] : [1.07, 1.0, 0.86]))
-    o.shT.value.setRGB(...(w ? [0.8, 0.96, 1.2] : [1.1, 1.02, 0.86]))
+    o.shT.value.setRGB(...(w ? [0.8, 0.96, 1.2] : [1.15, 1.02, 0.78]))
     o.hiT.value.setRGB(...(w ? [0.95, 1.0, 1.06] : [1.05, 1.0, 0.86]))
-    o.sat.value = w ? 0.95 : 1.02
+    o.sat.value = w ? 0.98 : 1.12
     o.cold.value = w
-    o.ray.value = this.q.rays && L.si > 0.9 && !winter ? 0.42 : 0
+    o.ray.value = this.q.rays && L.si > 0.9 && !winter ? 0.36 : 0
     this.gl.setClearColor(0)
   }
   // окружающий свет улицы (рассеянный от неба) для материалов

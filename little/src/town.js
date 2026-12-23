@@ -333,7 +333,7 @@ export async function town(W, packs, { winter, q }) {
   // песочница с грибком
   for (const [a, b, c, d] of [[-4.3, 1.5, 1.3, 1.72], [-4.3, 6.1, 1.3, 6.32], [-4.3, 1.5, -4.08, 6.32], [1.08, 1.5, 1.3, 6.32]]) {
     g.box(a, 0, b, c, 0.3, d, ['planks', 0xc79a3a, { k: 0.95 }], { ao: [0.7, 1] })
-    W.solid(a, b, c, d, 0, 0.3)
+    W.solid(a, b, c, d, 0, 0.24)
   }
   g.tube([[-1.5, 0, 3.9], [-1.5, 2.3, 3.9]], 0.07, ['chip', 0x8a5a3a], { seg: 8 })
   g.cyl(-1.5, 2.1, 3.9, 1.55, 0.05, 0.75, ['planks', 0xb8432f, { k: 1 }], { seg: 10 })
@@ -466,7 +466,7 @@ export async function town(W, packs, { winter, q }) {
     g.box(-0.1, -0.03, -0.24, 0.1, 0, 0.24, ['plaster', 0xffe6b0, { k: 1 }])
     g.pop()
     W.solid(x - 0.13, z - 0.13, x + 0.13, z + 0.13, 0, 5)
-    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, 0xffb24a, winter ? 95 : 55, { range: 21, cone: 0.12 })
+    const l = Z.lamps.add(x + dx * 1.5, tall + 0.2, z + dz * 1.5, 0xffa93e, winter ? 52 : 50, { range: winter ? 16 : 21, cone: 0.12 })
     W.street.push(l)
   }
   lamp(-17, 10.9, 0)
